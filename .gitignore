@@ -1,0 +1,21 @@
+node_modules
+
+# Node dependencies
+node_modules/
+backend/node_modules/
+dist/
+Saraansh/
+.vite/
+
+# Environment files
+.env
+
+stitch_ticketsync_core_application_shell
+.git
+.env.example
+
+
+# Logs
+npm-debug.log*
+.vite.log
+vite-server*.log

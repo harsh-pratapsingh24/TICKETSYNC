@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg"/>
+  <title>Admin Dashboard | TicketSync</title>
+  <meta name="description" content="Institutional performance analytics, SLA compliance, and departmental accountability matrix."/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="global.css"/>
+  <style>
+    :root { --sidebar-width: 264px; }
+    .bar-h { border-radius: 3px 3px 0 0; transition: transform 0.2s, filter 0.2s; cursor: pointer; }
+    .bar-h:hover { filter: brightness(1.15); transform: scaleX(1.04); }
+    .sla-ring-bg  { stroke: rgba(0,0,0,0.06); }
+    .sla-ring-val { stroke: #10b981; stroke-linecap: round; transition: stroke-dashoffset 1s cubic-bezier(0.4,0,0.2,1); }
+    .kpi-pulse { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  </style>
+  <!-- Dark Mode Init (Prevent FOUC) -->
+  <script>
+    (function() {
+      try {
+        var theme = localStorage.getItem('theme');
+        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (theme === 'dark' || (!theme && prefersDark)) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+<div class="bg-mesh">
+  <div class="blob blob-1" style="opacity:0.25"></div>
+  <div class="blob blob-2" style="opacity:0.2"></div>
+  <div class="blob blob-3" style="opacity:0.15"></div>
+</div>
+
+<!-- Admin Sidebar -->
+<aside class="layout-sidebar glass-sidebar">
+  <div style="padding: 24px 20px 12px;display:flex;align-items:center;gap:10px;">
+    <div style="width:40px;height:40px;background:rgba(0,63,177,0.1);border:1px solid rgba(0,63,177,0.15);border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--primary);">
+      <span class="material-symbols-outlined">admin_panel_settings</span>
+    </div>
+    <div>
+      <div id="sidebar-admin-name" style="font-size:15px;font-weight:700;color:var(--on-surface);">Loading...</div>
+      <div id="sidebar-admin-role" style="font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.1em;color:rgba(0,63,177,0.6);">Admin</div>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav" style="margin-top:16px;">
+    <a href="admin-dashboard.html" class="nav-item active"><span class="material-symbols-outlined">dashboard</span>Executive Overview</a>
+    <a href="#dept" class="nav-item"><span class="material-symbols-outlined">analytics</span>Dept. Performance</a>
+    <a href="#sla" class="nav-item"><span class="material-symbols-outlined">timer</span>SLA Analytics</a>
+    <a href="#all-tickets" class="nav-item"><span class="material-symbols-outlined">confirmation_number</span>All Tickets</a>
+    <a href="notifications.html" class="nav-item"><span class="material-symbols-outlined">notifications</span>Notifications</a>
+    <a href="settings.html" class="nav-item"><span class="material-symbols-outlined">settings</span>Settings</a>
+    <a href="#" class="nav-item" id="logout-btn">
+      <span class="material-symbols-outlined">logout</span>Logout
+    </a>
+  </nav>
+
+  <div style="margin-top:auto;padding:16px;border-top:1px solid rgba(0,0,0,0.05);">
+    <!-- <button class="btn btn-primary btn-full" style="margin-bottom:12px;font-size:12px;padding:10px;" onclick="alert('NAAC Report compiled! Downloading report...')">
+      <span class="material-symbols-outlined" style="font-size:16px">summarize</span> Generate NAAC Report
+    </button> -->
+    <div style="display:flex;flex-direction:column;gap:2px;">
+      <a href="#" class="nav-item" style="font-size:12px;" onclick="alert('All systems operational (Uptime 99.98%).')"><span class="material-symbols-outlined" style="font-size:18px">check_circle</span>System Status</a>
+    </div>
+  </div>
+</aside>
+
+<!-- Header -->
+<header class="layout-header glass-header">
+  <div style="display:flex;align-items:center;gap:16px;">
+    <span id="header-brand-text" style="font-size:18px;font-weight:800;color:var(--primary);letter-spacing:-0.02em;">University Admin Portal</span>
+  </div>
+  <div style="display:flex;gap:12px;align-items:center;">
+    <a href="notifications.html" class="header-icon-btn" style="text-decoration:none;"><span class="material-symbols-outlined">notifications</span></a>
+    <a href="settings.html" class="header-icon-btn" style="text-decoration:none;"><span class="material-symbols-outlined">settings</span></a>
+    <a href="settings.html?tab=account" style="text-decoration:none;">
+      <div class="avatar" id="header-avatar" style="display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:white;background:var(--primary);">?</div>
+    </a>
+  </div>
+</header>
+
+<main class="layout-main">
+  <div class="page-content">
+
+    <!-- Page Heading -->
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:40px;">
+      <div>
+        <h1 style="font-size:36px;font-weight:800;letter-spacing:-0.02em;color:var(--on-surface);margin-bottom:6px;">Institutional Performance</h1>
+        <p style="font-size:14px;color:var(--on-surface-variant);max-width:520px;line-height:1.6;opacity:0.85;">
+          Real-time resolution metrics and departmental accountability matrix for campus-wide governance.
+        </p>
+      </div>
+      <!-- <button class="btn btn-primary" style="gap:8px;" onclick="alert('NAAC Report exported! Downloading report...')">
+        Export NAAC Report <span class="material-symbols-outlined" style="font-size:18px">file_download</span>
+      </button> -->
+    </div>
+
+    <!-- KPI Row -->
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-bottom:40px;">
+      <!-- Total Tickets -->
+      <div class="glass-card" style="border-radius:24px;padding:22px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
+          <span class="text-label-caps" style="color:var(--on-surface-variant);opacity:0.6;">Total Tickets</span>
+          <span class="material-symbols-outlined" style="font-size:20px;color:rgba(0,63,177,0.45)">confirmation_number</span>
+        </div>
+        <div style="display:flex;align-items:baseline;gap:8px;">
+          <span style="font-size:40px;font-weight:900;color:var(--on-surface);" id="kpi-total">0</span>
+        </div>
+      </div>
+      <!-- SLA -->
+      <div class="glass-card" style="border-radius:24px;padding:22px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
+          <span class="text-label-caps" style="color:var(--on-surface-variant);opacity:0.6;">SLA Compliance</span>
+          <span class="material-symbols-outlined" style="font-size:20px;color:rgba(5,150,105,0.5)">verified</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:14px;">
+          <span style="font-size:40px;font-weight:900;color:var(--on-surface);" id="kpi-sla">100%</span>
+          <svg width="44" height="44" style="transform:rotate(-90deg)">
+            <circle class="sla-ring-bg" cx="22" cy="22" r="18" fill="none" stroke-width="4"/>
+            <circle class="sla-ring-val" cx="22" cy="22" r="18" fill="none" stroke-width="4"
+              stroke-dasharray="113" stroke-dashoffset="0" id="kpi-sla-ring"/>
+          </svg>
+        </div>
+      </div>
+      <!-- Avg Resolution -->
+      <div class="glass-card" style="border-radius:24px;padding:22px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
+          <span class="text-label-caps" style="color:var(--on-surface-variant);opacity:0.6;">Avg Resolution</span>
+          <span class="material-symbols-outlined" style="font-size:20px;color:rgba(115,118,134,0.45)">schedule</span>
+        </div>
+        <span style="font-size:40px;font-weight:900;color:var(--on-surface);" id="kpi-avg">0h</span>
+        <p style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--on-surface-variant);opacity:0.5;margin-top:4px;">Target: 36h</p>
+      </div>
+      <!-- Open -->
+      <div class="glass-card" style="border-radius:24px;padding:22px;border:1px solid rgba(186,26,26,0.15);background:rgba(186,26,26,0.03);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
+          <span class="text-label-caps" style="color:var(--error);opacity:0.8;">Currently Open</span>
+          <span class="material-symbols-outlined" style="font-size:20px;color:var(--error)">priority_high</span>
+        </div>
+        <span style="font-size:40px;font-weight:900;color:var(--on-surface);" id="kpi-open">0</span>
+        <p style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--error);margin-top:4px;" id="kpi-open-subtitle">0 Urgent Attention</p>
+      </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:40px;">
+      <!-- Bar Chart -->
+      <div class="glass-card" style="border-radius:24px;padding:28px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
+          <h3 style="font-size:18px;font-weight:700;">Weekly Ticket Volume</h3>
+          <span style="font-size:11px;font-weight:700;background:rgba(255,255,255,0.5);padding:4px 10px;border-radius:6px;color:var(--on-surface-variant);">Last 8 Weeks</span>
+        </div>
+        <div id="weekly-chart-container" style="height:200px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding:0 4px;">
+          <!-- Dynamically populated weekly ticket volume -->
+        </div>
+      </div>
+      <!-- Line Chart -->
+      <div class="glass-card" style="border-radius:24px;padding:28px;overflow:hidden;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
+          <h3 style="font-size:18px;font-weight:700;">Resolution Trend</h3>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span style="width:8px;height:8px;border-radius:50%;background:var(--primary)"></span>
+            <span style="font-size:11px;font-weight:700;color:var(--on-surface-variant)">Hours</span>
+          </div>
+        </div>
+        <div style="height:200px;position:relative;">
+          <svg width="100%" height="100%" viewBox="0 0 400 180" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" style="stop-color:rgba(0,63,177,0.18)"/>
+                <stop offset="100%" style="stop-color:rgba(0,63,177,0)"/>
+              </linearGradient>
+            </defs>
+            <path d="M0,140 L50,120 L100,150 L150,100 L200,110 L250,88 L300,104 L350,70 L400,88 L400,180 L0,180 Z" fill="url(#grad)"/>
+            <line x1="0" y1="95" x2="400" y2="95" stroke="rgba(186,26,26,0.15)" stroke-width="1.5" stroke-dasharray="6,4"/>
+            <path d="M0,140 L50,120 L100,150 L150,100 L200,110 L250,88 L300,104 L350,70 L400,88" fill="none" stroke="#003fb1" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="350" cy="70" r="5" fill="#003fb1" stroke="white" stroke-width="2"/>
+            <text x="370" y="90" font-size="8" font-weight="800" fill="rgba(186,26,26,0.4)" text-anchor="middle">SLA</text>
+          </svg>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:9px;font-weight:700;color:rgba(67,70,84,0.4);margin-top:6px;">
+          <span>JAN</span><span>FEB</span><span>MAR</span><span>APR</span><span>MAY</span><span>JUN</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Priority Escalations -->
+    <section class="glass-card" style="border-radius:24px;overflow:hidden;margin-bottom:28px;" id="sla">
+      <div style="display:flex;align-items:center;gap:10px;padding:18px 28px;background:rgba(186,26,26,0.04);border-bottom:1px solid rgba(255,255,255,0.2);">
+        <span class="material-symbols-outlined" style="color:var(--error)">warning</span>
+        <h3 style="font-size:18px;font-weight:700;">Priority Escalations</h3>
+        <span style="background:var(--error);color:white;padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;" id="escalation-badge">0 CRITICAL</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Ticket ID</th><th>Category</th><th>Grievance Title</th><th>Breach Deadline</th><th style="text-align:right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="escalations-tbody">
+            <tr>
+              <td colspan="5" style="text-align:center;color:var(--on-surface-variant);padding:24px;">No critical escalations detected. All SLA rules healthy.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Accountability Matrix -->
+    <div class="glass-card" style="border-radius:24px;overflow:hidden;margin-bottom:60px;" id="dept">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:20px 28px;background:rgba(255,255,255,0.2);border-bottom:1px solid rgba(255,255,255,0.3);">
+        <h3 style="font-size:18px;font-weight:700;">Accountability Matrix</h3>
+        <div style="display:flex;align-items:center;gap:6px;color:var(--on-surface-variant);">
+          <span class="material-symbols-outlined" style="font-size:18px;opacity:0.4">filter_list</span>
+          <span class="text-label-caps" style="opacity:0.6;">SLA Ranking</span>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead>
+            <tr><th>Department</th><th style="text-align:center">Active</th><th style="text-align:center">Resolved</th><th>SLA Performance</th><th>Avg Time</th><th style="text-align:center">Breaches</th><th style="text-align:right">Status</th></tr>
+          </thead>
+          <tbody id="matrix-tbody">
+            <tr>
+              <td colspan="7" style="text-align:center;color:var(--on-surface-variant);padding:24px;">Computing department compliance metrics...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- All Tickets Table -->
+    <div class="glass-card" style="border-radius:24px;overflow:hidden;margin-bottom:40px;" id="all-tickets">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:20px 28px;background:rgba(255,255,255,0.2);border-bottom:1px solid rgba(255,255,255,0.3);">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span class="material-symbols-outlined" style="color:var(--primary)">confirmation_number</span>
+          <h3 style="font-size:18px;font-weight:700;">All Tickets</h3>
+          <span style="background:var(--primary);color:white;padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;" id="all-tickets-badge">0 TOTAL</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="filter-status" onchange="applyFilter()" style="padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.1);color:var(--on-surface);font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;">
+            <option value="all">All Status</option>
+            <option value="Open">Open</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Resolved">Resolved</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+          <select id="filter-category" onchange="applyFilter()" style="padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.1);color:var(--on-surface);font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;">
+            <option value="all">All Departments</option>
+          </select>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Ticket ID</th><th>Student</th><th>Title</th><th>Category</th><th>Status</th><th>Assigned To</th><th>Raised</th><th style="text-align:right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="all-tickets-tbody">
+            <tr><td colspan="8" style="text-align:center;color:var(--on-surface-variant);padding:24px;">Loading tickets...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer style="text-align:center;padding:16px;border-top:1px solid rgba(255,255,255,0.3);">
+      <p class="text-label-caps" style="color:var(--on-surface-variant);opacity:0.35;">
+        Confidential: University Administration Use Only · Last Updated: <span id="update-time"></span>
+      </p>
+    </footer>
+
+  </div>
+</main>
+
+<script type="module" src="firebase-db.js"></script>
+<script type="module">
+  document.getElementById('update-time').textContent = new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+
+  // Guard: wait for firebase-db.js module to expose TicketSyncDB before using it
+  function waitForDB(cb, attempts) {
+    attempts = attempts || 0;
+    if (window.TicketSyncDB) { cb(); return; }
+    if (attempts > 50) { console.error('TicketSyncDB not available after timeout'); return; }
+    setTimeout(function() { waitForDB(cb, attempts + 1); }, 100);
+  }
+
+  waitForDB(function() {
+    window.TicketSyncDB.onAuthStateChanged(function(user) {
+      if (!user) {
+        window.location.href = 'login.html';
+        return;
+      }
+
+      if (user.role !== 'Admin' && user.role !== 'Faculty') {
+        alert('Unauthorized Access! Admin or Faculty privileges required.');
+        window.location.href = 'dashboard.html';
+        return;
+      }
+
+      if (window.TicketSyncDB.isAllowedAdminEmail && !window.TicketSyncDB.isAllowedAdminEmail(user.email)) {
+        alert('Unauthorized Access! This email is not on the Admin & Faculty allowlist.');
+        window.TicketSyncDB.signOut().then(function() {
+          window.location.href = 'login.html';
+        });
+        return;
+      }
+
+      // Safely update sidebar name/role using IDs
+      var sidebarName = document.getElementById('sidebar-admin-name');
+      if (sidebarName) sidebarName.textContent = user.name || 'Admin';
+      var sidebarRole = document.getElementById('sidebar-admin-role');
+      if (sidebarRole) sidebarRole.textContent = user.role || 'Admin';
+
+      // Update header brand with org name
+      var brandEl = document.getElementById('header-brand-text');
+      if (brandEl) brandEl.textContent = (user.organization || 'TicketSync') + ' Admin Portal';
+
+      // Set avatar initials
+      var avatar = document.getElementById('header-avatar');
+      if (avatar && user.name) {
+        avatar.textContent = user.name.split(' ').map(function(n) { return n[0]; }).join('').substring(0,2).toUpperCase();
+      }
+
+      window._resolverList = [];
+      window.TicketSyncDB.getResolvers().then(function(resolvers) {
+        window._resolverList = resolvers || [];
+        if (window._allTickets) renderAllTickets(window._allTickets);
+      }).catch(function(err) {
+        console.warn('Could not load resolvers:', err);
+      });
+
+      // Subscribe to all tickets (Admin + Faculty staff scope)
+      window.TicketSyncDB.subscribeToTickets(function(tickets) {
+        calculateAnalytics(tickets);
+      }, user.uid, user.role || 'Admin');
+
+      // Logout handling
+      var logoutBtn = document.getElementById('logout-btn');
+      if (logoutBtn) {
+        logoutBtn.addEventListener('click', async function(e) {
+          e.preventDefault();
+          await window.TicketSyncDB.signOut();
+          window.location.href = 'login.html';
+        });
+      }
+    });
+  });
+
+  function calculateAnalytics(tickets) {
+    const activeTickets = tickets.filter(t => t.status !== "Cancelled");
+    const total = activeTickets.length;
+    const resolved = activeTickets.filter(t => t.status === "Resolved");
+    const openTickets = activeTickets.filter(t => t.status === "Open" || t.status === "In Progress");
+    
+    // 1. Calculate Breaches
+    const now = new Date();
+    const breached = activeTickets.filter(t => now > new Date(t.deadline) && t.status !== "Resolved");
+    const compliance = total ? Math.round(((total - breached.length) / total) * 100) : 100;
+
+    // 2. Calculate Avg Resolution Time in Hours
+    let avgHoursStr = "0h";
+    if (resolved.length > 0) {
+      const sumMs = resolved.reduce((acc, t) => acc + (new Date(t.updatedAt) - new Date(t.createdAt)), 0);
+      const avgHours = Math.round(sumMs / (resolved.length * 3600000));
+      avgHoursStr = `${avgHours}h`;
+    }
+
+    // 3. Update KPIs
+    document.getElementById('kpi-total').textContent = total;
+    document.getElementById('kpi-sla').textContent = `${compliance}%`;
+    document.getElementById('kpi-sla-ring').setAttribute('stroke-dashoffset', 113 * (1 - compliance / 100));
+    document.getElementById('kpi-avg').textContent = avgHoursStr;
+    document.getElementById('kpi-open').textContent = openTickets.length;
+    document.getElementById('kpi-open-subtitle').textContent = `${breached.length} Urgent Attention (Breached)`;
+
+    // 4. Render Weekly Ticket Volume Chart
+    const weekVolumes = Array(8).fill(0);
+    const msInWeek = 7 * 24 * 60 * 60 * 1000;
+    
+    tickets.forEach(t => {
+      const ageMs = now - new Date(t.createdAt);
+      const weekIdx = Math.floor(ageMs / msInWeek);
+      if (weekIdx >= 0 && weekIdx < 8) {
+        weekVolumes[7 - weekIdx]++;
+      }
+    });
+
+    const maxVolume = Math.max(...weekVolumes, 1);
+    const chartContainer = document.getElementById('weekly-chart-container');
+    if (chartContainer) {
+      chartContainer.innerHTML = weekVolumes.map((vol, idx) => {
+        const heightPercent = Math.max(10, Math.round((vol / maxVolume) * 90));
+        const isCurrentWeek = idx === 7;
+        const bg = isCurrentWeek ? "var(--primary);box-shadow:0 4px 16px rgba(0,63,177,0.2)" : "rgba(0,63,177,0.15)";
+        const labelColor = isCurrentWeek ? "var(--primary)" : "rgba(67,70,84,0.4)";
+        const fontWt = isCurrentWeek ? "800" : "700";
+        return `
+          <div style="display:flex;flex-direction:column;align-items:center;flex:1;gap:6px;" title="${vol} tickets">
+            <div class="bar-h" style="width:100%;height:${heightPercent}%;background:${bg}"></div>
+            <span style="font-size:9px;font-weight:${fontWt};color:${labelColor}">W${idx+1}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 5. Render Priority Escalations Table
+    const escalationsTbody = document.getElementById('escalations-tbody');
+    document.getElementById('escalation-badge').textContent = `${breached.length} CRITICAL`;
+
+    if (breached.length === 0) {
+      escalationsTbody.innerHTML = `
+        <tr>
+          <td colspan="5" style="text-align:center;color:var(--on-surface-variant);padding:24px;">No critical escalations detected. All SLA rules healthy.</td>
+        </tr>
+      `;
+    } else {
+      escalationsTbody.innerHTML = breached.map(ticket => {
+        const timeOverdueMs = new Date() - new Date(ticket.deadline);
+        const overdueHours = Math.floor(timeOverdueMs / 3600000);
+        return `
+          <tr>
+            <td><a href="ticket-detail.html?id=${ticket.id}" style="font-family:monospace;font-weight:700;color:var(--primary);text-decoration:none;">${ticket.ticketId}</a></td>
+            <td style="color:var(--on-surface-variant)">${ticket.category}</td>
+            <td style="font-weight:600; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${ticket.title}</td>
+            <td style="font-weight:800;color:var(--error)">${overdueHours}h overdue</td>
+            <td style="text-align:right">
+              <button class="btn btn-danger btn-sm" onclick="alert('Notification sent to department coordinator!')">Notify</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // 6. Render Department Accountability Matrix — DYNAMIC from live data
+    // Collect all unique categories from actual ticket data
+    const dynamicDepts = [...new Set(tickets.map(t => t.category).filter(Boolean))];
+    // If no tickets yet, fallback to known categories
+    const departments = dynamicDepts.length > 0 ? dynamicDepts : ["Hostel", "Mess", "Wi-Fi & IT", "Repair"];
+    const matrixTbody = document.getElementById('matrix-tbody');
+
+    if (departments.length === 0) {
+      matrixTbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--on-surface-variant);padding:24px;">No ticket data available yet.</td></tr>`;
+    } else {
+      matrixTbody.innerHTML = departments.map(deptName => {
+        const deptTickets = tickets.filter(t => t.category === deptName);
+        const deptActive = deptTickets.filter(t => t.status !== "Resolved").length;
+        const deptResolved = deptTickets.filter(t => t.status === "Resolved").length;
+        const deptBreaches = deptTickets.filter(t => new Date() > new Date(t.deadline) && t.status !== "Resolved").length;
+        
+        const deptCompliance = deptTickets.length 
+          ? Math.round(((deptTickets.length - deptBreaches) / deptTickets.length) * 100) 
+          : 100;
+
+        const deptResolvedDocs = deptTickets.filter(t => t.status === "Resolved");
+        let deptAvgStr = "N/A";
+        if (deptResolvedDocs.length > 0) {
+          const sumMs = deptResolvedDocs.reduce((acc, t) => acc + (new Date(t.updatedAt) - new Date(t.createdAt)), 0);
+          deptAvgStr = `${Math.round(sumMs / (deptResolvedDocs.length * 3600000))}h`;
+        }
+
+        let badgeHTML = '<span class="badge badge-resolved">Healthy</span>';
+        let backgroundStyle = '';
+        if (deptCompliance < 70) {
+          badgeHTML = '<span class="badge badge-critical">Critical</span>';
+          backgroundStyle = 'background:rgba(186,26,26,0.03)';
+        } else if (deptCompliance < 90) {
+          badgeHTML = '<span class="badge badge-high">Warning</span>';
+          backgroundStyle = 'background:rgba(245,158,11,0.03)';
+        }
+
+        const barColorClass = deptCompliance < 70 ? "sla-fill-red" : (deptCompliance < 90 ? "sla-fill-amber" : "sla-fill-green");
+
+        return `
+          <tr style="${backgroundStyle}">
+            <td style="font-weight:700">${deptName}</td>
+            <td style="text-align:center;font-weight:600">${deptActive}</td>
+            <td style="text-align:center;font-weight:600">${deptResolved}</td>
+            <td>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div class="sla-bar" style="width:96px;"><div class="sla-fill ${barColorClass}" style="width:${deptCompliance}%"></div></div>
+                <span style="font-size:12px;font-weight:800;color:inherit">${deptCompliance}%</span>
+              </div>
+            </td>
+            <td style="color:var(--on-surface-variant);font-weight:600">${deptAvgStr}</td>
+            <td style="text-align:center;font-weight:900;color:${deptBreaches > 0 ? 'var(--error)' : 'inherit'}">${deptBreaches}</td>
+            <td style="text-align:right">${badgeHTML}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Trigger visual SLA progress bar transitions
+    setTimeout(() => {
+      document.querySelectorAll('.sla-fill').forEach(el => {
+        const w = el.style.width; el.style.width = '0';
+        setTimeout(() => { el.style.width = w; }, 100);
+      });
+    }, 100);
+
+    // 7. Render All Tickets Table
+    window._allTickets = tickets; // store for filter use
+    renderAllTickets(tickets);
+
+    // Populate category filter dropdown dynamically
+    const catFilter = document.getElementById('filter-category');
+    if (catFilter) {
+      const cats = [...new Set(tickets.map(t => t.category).filter(Boolean))];
+      const existing = Array.from(catFilter.options).map(o => o.value);
+      cats.forEach(c => {
+        if (!existing.includes(c)) {
+          const opt = document.createElement('option');
+          opt.value = c; opt.textContent = c;
+          catFilter.appendChild(opt);
+        }
+      });
+    }
+  }
+
+  function renderAllTickets(tickets) {
+    const tbody = document.getElementById('all-tickets-tbody');
+    const badge = document.getElementById('all-tickets-badge');
+    if (!tbody) return;
+
+    const statusFilter = document.getElementById('filter-status')?.value || 'all';
+    const catFilter = document.getElementById('filter-category')?.value || 'all';
+
+    let filtered = tickets;
+    if (statusFilter !== 'all') filtered = filtered.filter(t => t.status === statusFilter);
+    if (catFilter !== 'all') filtered = filtered.filter(t => t.category === catFilter);
+
+    if (badge) badge.textContent = `${filtered.length} TICKETS`;
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--on-surface-variant);padding:24px;">No tickets match the current filters.</td></tr>`;
+      return;
+    }
+
+    // Sort newest first
+    const sorted = [...filtered].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+    const statusBadge = (s) => {
+      if (s === 'Resolved') return '<span class="badge badge-resolved">Resolved</span>';
+      if (s === 'In Progress') return '<span class="badge badge-progress">In Progress</span>';
+      if (s === 'Cancelled') return '<span class="badge" style="background:rgba(100,116,139,0.15);color:#64748b;">Cancelled</span>';
+      return '<span class="badge badge-open">Open</span>';
+    };
+
+    const escapeHtml = (value) => String(value || '').replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[ch]));
+
+    const resolverSelect = (ticket) => {
+      const resolvers = window._resolverList || [];
+      const currentAssigned = ticket.assignedTo || "";
+      const resolverKnown = resolvers.some((resolver) => resolver.uid === currentAssigned);
+      const currentOption = currentAssigned && !resolverKnown
+        ? [`<option value="${escapeHtml(currentAssigned)}" selected>${escapeHtml(ticket.assignedToName || ticket.assignedToEmail || 'Assigned resolver')}</option>`]
+        : [];
+      const options = ['<option value="">Unassigned</option>'].concat(
+        currentOption,
+        resolvers.map((resolver) => {
+          const selected = resolver.uid === currentAssigned ? ' selected' : '';
+          return `<option value="${escapeHtml(resolver.uid)}"${selected}>${escapeHtml(resolver.name || resolver.email)}</option>`;
+        })
+      ).join('');
+      return `
+        <select onchange="assignTicketToResolver('${escapeHtml(ticket.id)}', this.value)" style="min-width:150px;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.1);color:var(--on-surface);font-size:12px;font-weight:600;font-family:inherit;">
+          ${options}
+        </select>
+      `;
+    };
+
+    tbody.innerHTML = sorted.map(t => {
+      const raised = t.createdAt ? new Date(t.createdAt).toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}) : 'N/A';
+      const studentName = t.userName || t.userEmail || 'Unknown';
+      return `
+        <tr>
+          <td><a href="ticket-detail.html?id=${t.id}" style="font-family:monospace;font-weight:700;color:var(--primary);text-decoration:none;white-space:nowrap;">${t.ticketId || t.id}</a></td>
+          <td style="font-weight:600;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${studentName}</td>
+          <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;">${t.title || '—'}</td>
+          <td style="color:var(--on-surface-variant);">${t.category || '—'}</td>
+          <td>${statusBadge(t.status)}</td>
+          <td>${resolverSelect(t)}</td>
+          <td style="color:var(--on-surface-variant);white-space:nowrap;">${raised}</td>
+          <td style="text-align:right;">
+            <a href="ticket-detail.html?id=${t.id}" style="font-size:12px;font-weight:700;color:var(--primary);text-decoration:none;">View →</a>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  window.applyFilter = function() {
+    if (window._allTickets) renderAllTickets(window._allTickets);
+  };
+
+  window.assignTicketToResolver = async function(ticketId, resolverUid) {
+    const resolver = (window._resolverList || []).find(r => r.uid === resolverUid);
+    try {
+      let updatedTicket;
+      if (!resolverUid) {
+        updatedTicket = await window.TicketSyncDB.assignTicket(ticketId, "", "", "", "", "");
+      } else {
+        if (!resolver) throw new Error('Resolver not found.');
+        updatedTicket = await window.TicketSyncDB.assignTicket(
+          ticketId,
+          resolver.uid,
+          resolver.name,
+          resolver.email,
+          resolver.role || 'Resolver',
+          resolver.initials
+        );
+      }
+
+      if (updatedTicket && window._allTickets) {
+        window._allTickets = window._allTickets.map((ticket) =>
+          ticket.id === updatedTicket.id || ticket.ticketId === updatedTicket.ticketId ? updatedTicket : ticket
+        );
+        renderAllTickets(window._allTickets);
+      }
+    } catch (err) {
+      alert('Assignment failed: ' + (err.message || err));
+      if (window._allTickets) renderAllTickets(window._allTickets);
+    }
+  };
+</script>
+<script src="global.js"></script>
+<script src="chatbot.js"></script></body>
+</html>

@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sign In | TicketSync</title>
+  <meta name="description" content="Sign in to your TicketSync institutional workspace."/>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="global.css"/>
+  <style>
+    body { min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; }
+    .auth-split { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+    .left-panel {
+      background: linear-gradient(135deg, #003fb1 0%, #002070 100%);
+      position: relative; overflow: hidden;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 40px; color: white;
+    }
+    .left-light { position: absolute; inset: 0; pointer-events: none;
+      background: radial-gradient(circle at 20% 30%, rgba(255,255,255,0.12) 0%, transparent 50%),
+                  radial-gradient(circle at 80% 70%, rgba(255,255,255,0.05) 0%, transparent 40%); }
+    .left-decor { position: absolute; bottom: -80px; right: -80px; width: 400px; height: 400px;
+      background: rgba(255,255,255,0.06); border-radius: 50%; filter: blur(40px); }
+    .feature-point { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
+    .feature-icon { width: 44px; height: 44px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+      transition: background 0.3s ease; }
+    .feature-point:hover .feature-icon { background: rgba(255,255,255,0.2); }
+    .right-panel { display: flex; align-items: center; justify-content: center;
+      padding: 40px 32px; background: rgba(243,243,254,0.85); position: relative; overflow: hidden; }
+    .right-blob-1 { position: absolute; top: 25%; left: 25%; width: 256px; height: 256px;
+      background: rgba(0,63,177,0.08); border-radius: 50%; filter: blur(80px); animation: blob-move 12s infinite alternate; }
+    .right-blob-2 { position: absolute; bottom: 25%; right: 25%; width: 320px; height: 320px;
+      background: rgba(133,43,0,0.04); border-radius: 50%; filter: blur(100px); animation: blob-move 16s infinite alternate; animation-delay: -4s; }
+    .auth-card {
+      width: 100%; max-width: 440px; position: relative; z-index: 1;
+      background: rgba(255,255,255,0.94); backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid rgba(255,255,255,0.7); border-radius: 32px;
+      box-shadow: 0 12px 56px rgba(31,38,135,0.22); padding: 40px;
+    }
+    .auth-input-wrap { position: relative; }
+    .auth-input-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+      color: rgba(115,118,134,0.85); font-size: 18px; pointer-events: none;
+      transition: color 0.2s ease; }
+    .auth-input-wrap:focus-within .auth-input-icon { color: var(--primary); }
+    .auth-input {
+      width: 100%; padding: 14px 14px 14px 44px;
+      background: rgba(255,255,255,0.9); border: 1px solid rgba(0,63,177,0.18);
+      border-radius: 14px; font-family: inherit; font-size: 14px; color: var(--on-surface);
+      transition: all 0.2s ease; outline: none;
+    }
+    .auth-input:focus { background: rgba(255,255,255,0.8); border-color: rgba(0,63,177,0.5);
+      box-shadow: 0 0 0 4px rgba(0,63,177,0.06); }
+    .toggle-pass { position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; cursor: pointer; color: rgba(115,118,134,0.45);
+      transition: color 0.2s ease; display: flex; align-items: center; }
+    .toggle-pass:hover { color: var(--primary); }
+    .google-btn {
+      width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+      padding: 14px; border-radius: 14px; border: 1px solid rgba(0,0,0,0.12);
+      background: #fff; color: var(--on-surface); font-size: 15px; font-weight: 600;
+      cursor: pointer; transition: background 0.2s ease, box-shadow 0.2s ease;
+    }
+    .google-btn:hover { background: #f8f9fa; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .google-btn:disabled { opacity: 0.65; cursor: not-allowed; }
+
+    /* ── Dark Theme Overrides ── */
+    html.dark .auth-card {
+      background: rgba(24,26,34,0.92);
+      border: 1px solid rgba(255,255,255,0.12);
+      box-shadow: 0 12px 56px rgba(0,0,0,0.55);
+    }
+    html.dark .right-panel { background: rgba(10,12,20,0.6); }
+    html.dark .auth-input {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: var(--on-surface);
+    }
+    html.dark .auth-input::placeholder { color: rgba(255,255,255,0.4); }
+    html.dark .auth-input:focus {
+      background: rgba(255,255,255,0.1);
+      border-color: rgba(120,160,255,0.6);
+      box-shadow: 0 0 0 4px rgba(120,160,255,0.12);
+    }
+    html.dark .auth-input-icon { color: rgba(255,255,255,0.55); }
+    html.dark .toggle-pass { color: rgba(255,255,255,0.5); }
+    html.dark .google-btn {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.16);
+      color: var(--on-surface);
+    }
+    html.dark .google-btn:hover { background: rgba(255,255,255,0.14); box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+    html.dark .auth-divider-line { background: rgba(255,255,255,0.18) !important; }
+    html.dark .auth-footer { border-top-color: rgba(255,255,255,0.12) !important; }
+    html.dark .auth-tabs {
+      background: rgba(255,255,255,0.04) !important;
+      border-color: rgba(255,255,255,0.1) !important;
+    }
+    .auth-footer-link { opacity: 0.7; transition: opacity 0.2s ease; }
+    .auth-footer-link:hover { opacity: 1; }
+
+    @media (max-width: 767px) {
+      .auth-split { grid-template-columns: 1fr; }
+      .left-panel { display: none; }
+    }
+  </style>
+  <!-- Dark Mode Init (Prevent FOUC) -->
+  <script>
+    (function() {
+      try {
+        var theme = localStorage.getItem('theme');
+        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (theme === 'dark' || (!theme && prefersDark)) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+<!-- Mesh Background -->
+<div class="bg-mesh">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+</div>
+
+<div class="auth-split">
+
+  <!-- ── Left Panel ── -->
+  <section class="left-panel reveal">
+    <div class="left-light"></div>
+    <div class="left-decor"></div>
+
+    <!-- Brand -->
+    <a href="index.html" style="display:flex;align-items:center;gap:10px;position:relative;z-index:1;text-decoration:none;color:white;">
+      <span class="material-symbols-outlined" style="font-size:28px;font-variation-settings:'FILL' 1">confirmation_number</span>
+      <span style="font-size:20px;font-weight:800;letter-spacing:-0.02em;">TicketSync</span>
+    </a>
+
+    <!-- Hero Copy -->
+    <div style="position:relative;z-index:1;max-width:440px;margin-bottom:40px;">
+      <h1 style="font-size:36px;font-weight:700;line-height:1.2;letter-spacing:-0.02em;margin-bottom:32px;">
+        Every complaint raised. Every issue resolved. Every action accounted for.
+      </h1>
+
+      <div class="feature-point">
+        <div class="feature-icon"><span class="material-symbols-outlined">speed</span></div>
+        <div>
+          <h3 style="font-size:16px;font-weight:600;margin-bottom:4px;">SLA Tracking</h3>
+          <p style="font-size:13px;opacity:0.75;line-height:1.5;">Real-time monitoring of response times and resolution benchmarks.</p>
+        </div>
+      </div>
+      <div class="feature-point">
+        <div class="feature-icon"><span class="material-symbols-outlined">verified_user</span></div>
+        <div>
+          <h3 style="font-size:16px;font-weight:600;margin-bottom:4px;">Accountability</h3>
+          <p style="font-size:13px;opacity:0.75;line-height:1.5;">Granular audit trails for every stakeholder action.</p>
+        </div>
+      </div>
+      <div class="feature-point">
+        <div class="feature-icon"><span class="material-symbols-outlined">analytics</span></div>
+        <div>
+          <h3 style="font-size:16px;font-weight:600;margin-bottom:4px;">NAAC Reporting</h3>
+          <p style="font-size:13px;opacity:0.75;line-height:1.5;">Automated documentation export for accreditation cycles.</p>
+        </div>
+      </div>
+    </div>
+
+    <p style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;opacity:0.45;position:relative;z-index:1;">
+      Institutional Grade Reliability
+    </p>
+  </section>
+
+  <!-- ── Right Panel ── -->
+  <section class="right-panel reveal delay-200">
+    <div class="right-blob-1"></div>
+    <div class="right-blob-2"></div>
+
+    <div class="auth-card">
+      <!-- Mobile Brand -->
+      <a href="index.html" style="display:none;align-items:center;gap:8px;margin-bottom:32px;color:var(--primary);text-decoration:none;" class="mobile-brand">
+        <span class="material-symbols-outlined" style="font-size:24px;font-variation-settings:'FILL' 1">confirmation_number</span>
+        <span style="font-size:18px;font-weight:800;">TicketSync</span>
+      </a>
+
+      <div style="margin-bottom:28px;">
+        <h2 id="login-title" style="font-size:30px;font-weight:700;letter-spacing:-0.02em;color:var(--on-surface);margin-bottom:6px;">Welcome Back</h2>
+        <p id="login-sub" style="font-size:14px;color:var(--on-surface-variant);">Sign in to your TicketSync workspace.</p>
+      </div>
+
+      <!-- Tab Switcher -->
+      <div style="display:flex;gap:8px;background:rgba(255,255,255,0.45);border:1px solid rgba(0,63,177,0.12);border-radius:14px;padding:4px;margin-bottom:24px;" class="auth-tabs">
+        <button type="button" id="tab-student" style="flex:1;background:var(--primary);color:white;border:none;font-weight:700;padding:8px 12px;border-radius:10px;font-size:13px;cursor:pointer;transition:all 0.2s;" onclick="switchAuthTab('Student')">Student Portal</button>
+        <button type="button" id="tab-admin" style="flex:1;background:transparent;color:var(--on-surface-variant);border:none;font-weight:600;padding:8px 12px;border-radius:10px;font-size:13px;cursor:pointer;transition:all 0.2s;" onclick="switchAuthTab('Admin')">Admin &amp; Faculty</button>
+      </div>
+
+      <form onsubmit="handleSignIn(event)" style="display:flex;flex-direction:column;gap:20px;">
+        <!-- Email -->
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <label class="form-label" for="email">Institutional Email</label>
+          <div class="auth-input-wrap">
+            <span class="material-symbols-outlined auth-input-icon">mail</span>
+            <input class="auth-input" id="email" type="email" placeholder="name@college.edu.in" required/>
+          </div>
+        </div>
+
+        <!-- Password -->
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <label class="form-label" for="password">Password</label>
+            <a href="#" style="font-size:11px;font-weight:700;color:var(--primary);text-decoration:none;">Forgot Password?</a>
+          </div>
+          <div class="auth-input-wrap">
+            <span class="material-symbols-outlined auth-input-icon">lock</span>
+            <input class="auth-input" id="password" type="password" placeholder="••••••••" required style="padding-right:44px;"/>
+            <button type="button" class="toggle-pass" onclick="togglePass()" id="toggle-btn">
+              <span class="material-symbols-outlined" style="font-size:18px" id="eye-icon">visibility</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Remember Me -->
+        <div style="display:flex;align-items:center;gap:8px;">
+          <input type="checkbox" id="remember" style="width:16px;height:16px;accent-color:var(--primary);cursor:pointer;"/>
+          <label for="remember" style="font-size:13px;color:var(--on-surface-variant);cursor:pointer;user-select:none;">Keep me signed in</label>
+        </div>
+
+        <!-- Submit -->
+        <button type="submit" class="btn btn-primary btn-full" style="padding:14px;font-size:15px;border-radius:14px;margin-top:4px;gap:8px;">
+          Sign In
+          <span class="material-symbols-outlined" style="font-size:18px">arrow_forward</span>
+        </button>
+      </form>
+
+      <div style="display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--outline);font-size:12px;font-weight:600;">
+        <span class="auth-divider-line" style="flex:1;height:1px;background:rgba(0,0,0,0.08);"></span>
+        <span>or</span>
+        <span class="auth-divider-line" style="flex:1;height:1px;background:rgba(0,0,0,0.08);"></span>
+      </div>
+
+      <button type="button" class="google-btn" id="google-signin-btn" onclick="handleGoogleSignIn()">
+        <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+        </svg>
+        <span id="google-signin-label">Continue with Google</span>
+      </button>
+
+      <!-- Sign Up Link -->
+      <div style="text-align:center;margin-top:24px;">
+        <p style="font-size:13px;color:var(--on-surface-variant);">
+          Don't have an account?
+          <a href="signup.html" style="color:var(--primary);font-weight:700;text-decoration:none;margin-left:4px;">Create Account</a>
+        </p>
+      </div>
+
+      <!-- Footer Links -->
+      <div class="auth-footer" style="margin-top:28px;padding-top:20px;border-top:1px solid rgba(0,0,0,0.1);">
+        <div style="display:flex;flex-wrap:wrap;gap:16px;justify-content:center;margin-bottom:10px;">
+          <a href="#" class="auth-footer-link" style="font-size:11px;color:var(--on-surface-variant);text-decoration:none;">Privacy Policy</a>
+          <a href="#" class="auth-footer-link" style="font-size:11px;color:var(--on-surface-variant);text-decoration:none;">Terms</a>
+          <a href="#" class="auth-footer-link" style="font-size:11px;color:var(--on-surface-variant);text-decoration:none;">Support</a>
+        </div>
+        <p style="font-size:10px;text-align:center;color:var(--outline);opacity:0.5;">© 2024 TicketSync. Compliance with UGC and AICTE norms.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  function togglePass() {
+    const input = document.getElementById('password');
+    const icon  = document.getElementById('eye-icon');
+    if (input.type === 'password') { input.type = 'text'; icon.textContent = 'visibility_off'; }
+    else                           { input.type = 'password'; icon.textContent = 'visibility'; }
+  }
+
+  let currentRole = "Student";
+
+  async function handleSignIn(e) {
+    e.preventDefault();
+    const email = document.getElementById('email').value;
+    const password = document.getElementById('password').value;
+    const btn = e.target.querySelector('button[type="submit"]');
+    btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:18px;animation:spin 0.8s linear infinite">progress_activity</span> Signing In…';
+    btn.disabled = true;
+
+    try {
+      const userProfile = await window.TicketSyncDB.signIn(email, password, currentRole);
+
+      // Role + allowlist validation based on selected tab
+      const isAdmin = userProfile.role === "Admin" || userProfile.role === "Faculty";
+      if (currentRole === "Admin" && !isAdmin) {
+        alert("Sign In failed: This email is registered as a Student. Please switch to the Student Portal to sign in.");
+        await window.TicketSyncDB.signOut();
+        btn.innerHTML = 'Sign In <span class="material-symbols-outlined" style="font-size:18px">arrow_forward</span>';
+        btn.disabled = false;
+        return;
+      }
+      if (currentRole === "Admin" && !window.TicketSyncDB.isAllowedAdminEmail(email)) {
+        alert("Sign In failed: This email is not on the Admin & Faculty allowlist.");
+        await window.TicketSyncDB.signOut();
+        btn.innerHTML = 'Sign In <span class="material-symbols-outlined" style="font-size:18px">arrow_forward</span>';
+        btn.disabled = false;
+        return;
+      }
+      if (currentRole === "Student" && isAdmin) {
+        alert("Sign In failed: This email is registered as an Admin/Faculty. Please switch to the Admin & Faculty Portal to sign in.");
+        await window.TicketSyncDB.signOut();
+        btn.innerHTML = 'Sign In <span class="material-symbols-outlined" style="font-size:18px">arrow_forward</span>';
+        btn.disabled = false;
+        return;
+      }
+
+      // Redirect based on role
+      if (isAdmin) {
+        window.location.href = 'admin-dashboard.html';
+      } else {
+        window.location.href = 'dashboard.html';
+      }
+    } catch (err) {
+      alert("Sign In failed: " + err.message);
+      btn.innerHTML = 'Sign In <span class="material-symbols-outlined" style="font-size:18px">arrow_forward</span>';
+      btn.disabled = false;
+    }
+  }
+
+  function waitForTicketSyncDB(attempts = 0) {
+    return new Promise((resolve, reject) => {
+      if (window.TicketSyncDB) {
+        resolve(window.TicketSyncDB);
+        return;
+      }
+      if (attempts > 80) {
+        reject(new Error("Auth is still loading. Refresh and try again."));
+        return;
+      }
+      setTimeout(() => waitForTicketSyncDB(attempts + 1).then(resolve).catch(reject), 50);
+    });
+  }
+
+  function goAfterGoogleLogin(userProfile) {
+    const isAdmin = userProfile.role === "Admin" || userProfile.role === "Faculty";
+    if (currentRole === "Admin" && !window.TicketSyncDB.isAllowedAdminEmail(userProfile.email)) {
+      alert("Google Sign In failed: This email is not on the Admin & Faculty allowlist.");
+      window.TicketSyncDB.signOut();
+      return false;
+    }
+    if (currentRole === "Admin" && !isAdmin) {
+      alert("Google Sign In failed: This email is registered as a Student. Please switch to the Student Portal to sign in.");
+      return false;
+    }
+    if (currentRole === "Student" && isAdmin) {
+      alert("Google Sign In failed: This email is registered as an Admin/Faculty. Please switch to the Admin & Faculty Portal to sign in.");
+      return false;
+    }
+    window.location.href = isAdmin ? "admin-dashboard.html" : "dashboard.html";
+    return true;
+  }
+
+  async function handleGoogleSignIn() {
+    const btn = document.getElementById("google-signin-btn");
+    const label = document.getElementById("google-signin-label");
+    btn.disabled = true;
+    label.textContent = "Connecting…";
+
+    try {
+      const db = await waitForTicketSyncDB();
+      const userProfile = await db.signInWithGoogle();
+      // OAuth navigates away; if a profile is returned, route immediately
+      if (userProfile) {
+        const ok = goAfterGoogleLogin(userProfile);
+        if (!ok) {
+          await db.signOut();
+          btn.disabled = false;
+          label.textContent = "Continue with Google";
+        }
+      }
+    } catch (err) {
+      alert("Google Sign In failed: " + err.message);
+      btn.disabled = false;
+      label.textContent = "Continue with Google";
+    }
+  }
+
+  (async function handlePendingGoogleRedirect() {
+    try {
+      const db = await waitForTicketSyncDB();
+      const userProfile = await db.handleGoogleRedirect();
+      if (!userProfile) return;
+      const ok = goAfterGoogleLogin(userProfile);
+      if (!ok) await db.signOut();
+    } catch (err) {
+      console.error("Google redirect sign-in failed:", err);
+    }
+  })();
+
+  // Show mobile brand on small screens
+  if (window.innerWidth < 768) document.querySelector('.mobile-brand').style.display = 'flex';
+
+  window.switchAuthTab = function(role) {
+    currentRole = role;
+    const tabStudent = document.getElementById('tab-student');
+    const tabAdmin = document.getElementById('tab-admin');
+    const loginTitle = document.getElementById('login-title');
+    const loginSub = document.getElementById('login-sub');
+    const emailLabel = document.querySelector('label[for="email"]');
+    const emailInput = document.getElementById('email');
+    
+    if (role === 'Admin') {
+      tabStudent.style.background = 'transparent';
+      tabStudent.style.color = 'var(--on-surface-variant)';
+      tabStudent.style.fontWeight = '600';
+      
+      tabAdmin.style.background = 'var(--primary)';
+      tabAdmin.style.color = 'white';
+      tabAdmin.style.fontWeight = '700';
+      
+      loginTitle.textContent = 'Admin & Faculty Portal';
+      loginSub.textContent = 'Sign in to your institutional admin/coordinator dashboard.';
+      emailLabel.textContent = 'Administrator/Faculty Email';
+      emailInput.placeholder = 'coordinator@college.edu.in';
+    } else {
+      tabAdmin.style.background = 'transparent';
+      tabAdmin.style.color = 'var(--on-surface-variant)';
+      tabAdmin.style.fontWeight = '600';
+      
+      tabStudent.style.background = 'var(--primary)';
+      tabStudent.style.color = 'white';
+      tabStudent.style.fontWeight = '700';
+      
+      loginTitle.textContent = 'Welcome Back';
+      loginSub.textContent = 'Sign in to your TicketSync workspace.';
+      emailLabel.textContent = 'Institutional Email';
+      emailInput.placeholder = 'name@college.edu.in';
+    }
+  };
+</script>
+<style>
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+</style>
+<script type="module" src="firebase-db.js"></script>
+<script src="global.js"></script>
+<script src="chatbot.js"></script></body>
+</html>

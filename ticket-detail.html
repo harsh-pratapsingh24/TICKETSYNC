@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg"/>
+  <title>Ticket Detail | TicketSync</title>
+  <meta name="description" content="View ticket details, activity timeline, and real-time SLA status."/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="global.css"/>
+  <!-- Dark Mode Init (Prevent FOUC) -->
+  <script>
+    (function() {
+      try {
+        var theme = localStorage.getItem('theme');
+        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (theme === 'dark' || (!theme && prefersDark)) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    /* Resolve Modal */
+    @keyframes modal-in {
+      from { opacity: 0; transform: scale(0.92) translateY(16px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .resolve-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+      backdrop-filter: blur(8px); z-index: 500;
+      display: none; align-items: center; justify-content: center;
+    }
+    .resolve-overlay.open { display: flex; }
+    .resolve-modal {
+      background: var(--glass-card-bg); backdrop-filter: var(--glass-blur);
+      border: 1px solid var(--glass-border);
+      border-radius: 28px; padding: 36px; max-width: 480px; width: 90%;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.2);
+      animation: modal-in 0.35s cubic-bezier(0.34,1.56,0.64,1) both;
+    }
+    .tracking-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .tracking-step {
+      position: relative;
+      min-height: 142px;
+      padding: 16px;
+      border: 1px solid rgba(255,255,255,0.45);
+      border-radius: 18px;
+      background: rgba(255,255,255,0.38);
+      overflow: hidden;
+    }
+    .tracking-step::before {
+      content: "";
+      position: absolute;
+      left: 0; right: 0; top: 0;
+      height: 4px;
+      background: rgba(115,118,134,0.25);
+    }
+    .tracking-step.done::before { background: #10b981; }
+    .tracking-step.current::before { background: #2563eb; }
+    .tracking-step.waiting::before { background: #f59e0b; }
+    .tracking-step-icon {
+      width: 34px; height: 34px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 12px;
+      background: rgba(115,118,134,0.12);
+      color: var(--on-surface-variant);
+    }
+    .tracking-step.done .tracking-step-icon { background: rgba(16,185,129,0.12); color: #059669; }
+    .tracking-step.current .tracking-step-icon { background: rgba(37,99,235,0.12); color: #2563eb; }
+    .tracking-step.waiting .tracking-step-icon { background: rgba(245,158,11,0.14); color: #b45309; }
+    .tracking-step-title { font-size: 13px; font-weight: 800; color: var(--on-surface); margin-bottom: 4px; }
+    .tracking-step-meta { font-size: 11px; font-weight: 700; color: var(--on-surface-variant); margin-bottom: 8px; }
+    .tracking-step-copy { font-size: 12px; line-height: 1.45; color: var(--on-surface-variant); }
+    @media (max-width: 900px) {
+      .tracking-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 560px) {
+      .tracking-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<!-- Mesh Background -->
+<div class="bg-mesh">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+</div>
+
+<!-- Resolve Modal -->
+<div class="resolve-overlay" id="resolve-overlay" onclick="if(event.target===this)closeResolveModal()">
+  <div class="resolve-modal">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
+      <div style="width:44px;height:44px;background:rgba(16,185,129,0.12);border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <span class="material-symbols-outlined" style="color:#059669;font-size:22px;font-variation-settings:'FILL' 1">check_circle</span>
+      </div>
+      <div>
+        <h3 style="font-size:18px;font-weight:800;color:var(--on-surface);">Mark as Resolved</h3>
+        <p style="font-size:12px;color:var(--on-surface-variant);" id="resolve-modal-ticket-id">Ticket</p>
+      </div>
+    </div>
+    <p style="font-size:13px;color:var(--on-surface-variant);margin-bottom:20px;line-height:1.6;">
+      This will notify the student and unlock the feedback &amp; XP rewards flow for them.
+    </p>
+    <label class="form-label" style="margin-bottom:6px;display:block;">Resolution Notes <span style="font-weight:500;color:var(--on-surface-variant);">(required)</span></label>
+    <textarea class="form-input form-textarea" id="resolution-notes-input" rows="4"
+      placeholder="Describe what was done to resolve the issue…"
+      style="margin-bottom:20px;resize:vertical;"></textarea>
+    <div style="display:flex;gap:10px;">
+      <button class="btn btn-secondary" style="flex:1;justify-content:center;" onclick="closeResolveModal()">Cancel</button>
+      <button class="btn btn-primary" style="flex:2;justify-content:center;gap:8px;background:#059669;" id="resolve-confirm-btn" onclick="confirmResolve()">
+        <span class="material-symbols-outlined" style="font-size:17px;font-variation-settings:'FILL' 1">check_circle</span>
+        Confirm Resolved
+      </button>
+    </div>
+    <p style="font-size:11px;color:var(--on-surface-variant);text-align:center;margin-top:12px;opacity:0.65;">
+      The student will see a feedback prompt and earn XP for responding.
+    </p>
+  </div>
+</div>
+
+<!-- Reassign Modal -->
+<div class="resolve-overlay" id="reassign-overlay" onclick="if(event.target===this)closeReassignModal()">
+  <div class="resolve-modal">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+      <div style="width:44px;height:44px;background:rgba(37,99,235,0.1);border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <span class="material-symbols-outlined" style="color:#2563eb;font-size:22px;font-variation-settings:'FILL' 1">swap_horiz</span>
+      </div>
+      <div>
+        <h3 style="font-size:18px;font-weight:800;color:var(--on-surface);">Reassign Resolver</h3>
+        <p style="font-size:12px;color:var(--on-surface-variant);" id="reassign-modal-ticket-id">Ticket</p>
+      </div>
+    </div>
+    <p style="font-size:13px;color:var(--on-surface-variant);margin-bottom:16px;line-height:1.6;">Select a resolver from the department pool to reassign this ticket.</p>
+    <label class="form-label" style="margin-bottom:6px;display:block;">Resolver</label>
+    <select class="form-input" id="reassign-resolver-select" style="margin-bottom:20px;"></select>
+    <div style="display:flex;gap:10px;">
+      <button class="btn btn-secondary" style="flex:1;justify-content:center;" onclick="closeReassignModal()">Cancel</button>
+      <button class="btn btn-primary" style="flex:2;justify-content:center;gap:8px;" id="reassign-confirm-btn" onclick="confirmReassign()">
+        <span class="material-symbols-outlined" style="font-size:17px;font-variation-settings:'FILL' 1">swap_horiz</span>
+        Confirm Reassign
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Sidebar -->
+<aside class="layout-sidebar glass-sidebar">
+  <div class="sidebar-logo">
+    <div class="sidebar-logo-icon"><span class="material-symbols-outlined" style="font-variation-settings:'FILL' 1">confirmation_number</span></div>
+    <div>
+      <div class="sidebar-logo-title">Student Portal</div>
+      <div class="sidebar-logo-sub">TicketSync Official</div>
+    </div>
+  </div>
+  <a href="raise-complaint.html" class="btn-new-ticket"><span class="material-symbols-outlined" style="font-size:18px">add_circle</span> New Ticket</a>
+  <nav class="sidebar-nav">
+    <a href="dashboard.html" class="nav-item"><span class="material-symbols-outlined">dashboard</span>Dashboard</a>
+    <a href="my-tickets.html" class="nav-item active"><span class="material-symbols-outlined">confirmation_number</span>My Tickets</a>
+    <a href="raise-complaint.html" class="nav-item"><span class="material-symbols-outlined">add_circle</span>Raise Complaint</a>
+    <a href="notifications.html" class="nav-item"><span class="material-symbols-outlined">notifications</span>Notifications</a>
+    <a href="settings.html" class="nav-item"><span class="material-symbols-outlined">settings</span>Settings</a>
+  </nav>
+  <div class="sidebar-footer">
+    <a href="#" class="nav-item" id="logout-btn"><span class="material-symbols-outlined">logout</span>Logout</a>
+    <a href="#" class="nav-item"><span class="material-symbols-outlined">contact_support</span>Help</a>
+  </div>
+</aside>
+
+<!-- Header -->
+<header class="layout-header glass-header">
+  <div style="display:flex;align-items:center;gap:16px;">
+    <span class="header-brand">Ticket Detail</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <a href="dashboard.html" class="btn btn-secondary btn-sm" style="gap:6px;">
+      <span class="material-symbols-outlined" style="font-size:16px">arrow_back</span> Dashboard
+    </a>
+    <a href="notifications.html" class="header-icon-btn" style="text-decoration:none;position:relative;"><span class="material-symbols-outlined">notifications</span><span class="notif-dot"></span></a>
+    <a href="settings.html?tab=account" style="text-decoration:none;display:block;" title="My Account">
+      <div class="avatar" id="header-avatar" style="display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:white;background:var(--primary);">?</div>
+    </a>
+  </div>
+</header>
+
+<!-- Main -->
+<main class="layout-main">
+  <!-- Loading Spinner -->
+  <div id="loading-spinner" style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 400px; gap: 16px; color: var(--on-surface-variant);">
+    <span class="material-symbols-outlined" style="font-size: 48px; animation: spin 1s linear infinite;">progress_activity</span>
+    <p style="font-weight: 600; font-size: 15px;">Loading ticket details...</p>
+  </div>
+
+  <div class="page-content" id="ticket-detail-content" style="display: none;">
+
+    <!-- Breadcrumb -->
+    <nav style="display:flex;align-items:center;gap:8px;margin-bottom:24px;font-size:13px;color:var(--on-surface-variant);">
+      <a href="dashboard.html" style="text-decoration:none;color:var(--on-surface-variant);font-weight:600;transition:color 0.2s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--on-surface-variant)'">Dashboard</a>
+      <span class="material-symbols-outlined" style="font-size:14px">chevron_right</span>
+      <a href="my-tickets.html" style="text-decoration:none;color:var(--on-surface-variant);font-weight:600;transition:color 0.2s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--on-surface-variant)'">My Tickets</a>
+      <span class="material-symbols-outlined" style="font-size:14px">chevron_right</span>
+      <span style="color:var(--primary);font-weight:700;" id="breadcrumb-id">Loading...</span>
+    </nav>
+
+    <div style="display:grid;grid-template-columns:1fr 320px;gap:24px;align-items:start;">
+
+      <!-- ── Left Column ── -->
+      <div style="display:flex;flex-direction:column;gap:20px;">
+
+        <!-- Header Card -->
+        <div class="glass-card" style="border-radius:28px;padding:28px;" id="header-card">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:16px;">
+            <div>
+              <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+                <span class="text-mono" style="color:var(--on-surface-variant);" id="ticket-id-header">Loading...</span>
+                <span class="badge badge-open" id="status-badge">Open</span>
+                <span class="badge badge-high" id="priority-badge">High Priority</span>
+              </div>
+              <h1 style="font-size:26px;font-weight:800;letter-spacing:-0.02em;color:var(--on-surface);margin-bottom:8px;" id="ticket-title">
+                Hostel Room Ceiling Fan Not Working
+              </h1>
+              <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--on-surface-variant);">
+                <span style="display:flex;align-items:center;gap:5px;" id="meta-dept"><span class="material-symbols-outlined" style="font-size:16px">home</span>Maintenance</span>
+                <span style="display:flex;align-items:center;gap:5px;" id="meta-time"><span class="material-symbols-outlined" style="font-size:16px">schedule</span>15 min ago</span>
+                <span style="display:flex;align-items:center;gap:5px;" id="meta-subcat"><span class="material-symbols-outlined" style="font-size:16px">apartment</span>Room 402, Block C</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SLA Card -->
+        <div class="glass-card" style="border-radius:24px;padding:24px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+            <h3 style="font-size:18px;font-weight:700;">SLA Status</h3>
+            <span class="badge badge-open" id="timer-badge">⚠ 4h 32m Remaining</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-bottom:20px;">
+            <div>
+              <p class="text-label-caps" style="color:var(--on-surface-variant);margin-bottom:4px;">Raised</p>
+              <p style="font-size:14px;font-weight:700;" id="sla-raised-time">Today, 10:14 AM</p>
+            </div>
+            <div>
+              <p class="text-label-caps" style="color:var(--on-surface-variant);margin-bottom:4px;">Target</p>
+              <p style="font-size:14px;font-weight:700;color:#b45309;" id="sla-target-time">Today, 06:00 PM</p>
+            </div>
+            <div>
+              <p class="text-label-caps" style="color:var(--on-surface-variant);margin-bottom:4px;">Assigned To</p>
+              <p style="font-size:14px;font-weight:700;" id="sla-assigned-to">Nodal Officer</p>
+            </div>
+          </div>
+          <div class="sla-bar" style="height:10px;border-radius:5px;">
+            <div class="sla-fill" id="sla-fill-bar" style="width:15%;border-radius:5px;background:#f59e0b;"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:11px;color:var(--on-surface-variant);">
+            <span>Start</span>
+            <span style="font-weight:700;color:#92400e;" id="sla-consumed-text">86% SLA time consumed</span>
+            <span>Deadline</span>
+          </div>
+        </div>
+
+        <!-- Description -->
+        <div class="glass-card" style="border-radius:24px;padding:24px;">
+          <h3 style="font-size:18px;font-weight:700;margin-bottom:16px;">Complaint Description</h3>
+          <p style="font-size:15px;color:var(--on-surface-variant);line-height:1.75;background:rgba(255,255,255,0.35);backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,0.4);border-radius:14px;padding:18px;margin-bottom:12px;" id="ticket-description-text">
+            Loading description...
+          </p>
+          <div id="ticket-attachment-container" style="display:none;margin-top:16px;">
+            <p class="text-label-caps" style="color:var(--on-surface-variant);margin-bottom:8px;">Attachment</p>
+            <div style="display:flex;align-items:center;gap:12px;padding:12px;background:rgba(255,255,255,0.5);backdrop-filter:blur(6px);border:1px solid rgba(0,63,177,0.1);border-radius:12px;">
+              <span class="material-symbols-outlined" style="font-size:24px;color:var(--primary);">image</span>
+              <div style="flex:1;min-width:0;">
+                <p id="attachment-filename" style="font-size:13px;font-weight:700;color:var(--on-surface);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0;">attachment.png</p>
+              </div>
+              <a id="attachment-download" href="#" target="_blank" class="btn btn-secondary btn-sm" style="gap:6px;padding:6px 12px;font-size:12px;text-decoration:none;display:inline-flex;align-items:center;">
+                <span class="material-symbols-outlined" style="font-size:16px;">open_in_new</span> View Image
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Activity Timeline -->
+        <div class="glass-card" style="border-radius:24px;padding:28px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
+            <div>
+              <h3 style="font-size:18px;font-weight:700;margin-bottom:4px;">Tracking Progress</h3>
+              <p style="font-size:12px;color:var(--on-surface-variant);">Live SLA journey from complaint raised to resolution.</p>
+            </div>
+            <span class="badge badge-open" id="tracking-summary-badge">Tracking</span>
+          </div>
+          <div class="tracking-grid" id="tracking-grid" style="margin-bottom:28px;"></div>
+          <h3 style="font-size:18px;font-weight:700;margin-bottom:28px;">Activity Timeline</h3>
+          <div class="timeline">
+            <!-- Event 1 -->
+            <div class="timeline-event">
+              <div class="timeline-dot timeline-dot-primary">
+                <span class="material-symbols-outlined" style="font-size:12px;font-variation-settings:'FILL' 1">add_circle</span>
+              </div>
+              <div class="timeline-card">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <div style="width:32px;height:32px;background:rgba(0,63,177,0.1);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--primary);font-weight:800;font-size:12px;">JD</div>
+                    <div>
+                      <p style="font-size:13px;font-weight:700;">You (Student)</p>
+                      <p style="font-size:11px;color:var(--on-surface-variant);">Raised complaint</p>
+                    </div>
+                  </div>
+                  <span style="font-size:11px;color:var(--on-surface-variant);">10:14 AM</span>
+                </div>
+                <p style="font-size:13px;color:var(--on-surface-variant);">Complaint raised and submitted via TicketSync Portal.</p>
+              </div>
+            </div>
+            <!-- System event -->
+            <div class="timeline-event">
+              <div class="timeline-dot timeline-dot-glass">
+                <span class="material-symbols-outlined" style="font-size:12px">smart_toy</span>
+              </div>
+              <div class="timeline-system">
+                <span class="material-symbols-outlined" style="font-size:18px;color:var(--primary);">auto_fix_high</span>
+                <span>Ticket auto-classified as <strong>Maintenance &gt; Room Issue</strong> and routed to Block C Maintenance Officer</span>
+              </div>
+            </div>
+            <!-- Event 2 -->
+            <div class="timeline-event">
+              <div class="timeline-dot timeline-dot-glass">
+                <span class="material-symbols-outlined" style="font-size:12px">person</span>
+              </div>
+              <div class="timeline-card">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <div style="width:32px;height:32px;background:rgba(0,63,177,0.08);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--primary);font-weight:800;font-size:12px;">SK</div>
+                    <div>
+                      <p style="font-size:13px;font-weight:700;">Suresh Kumar</p>
+                      <p style="font-size:11px;color:var(--on-surface-variant);">Block C Maintenance Officer</p>
+                    </div>
+                  </div>
+                  <span style="font-size:11px;color:var(--on-surface-variant);">10:22 AM</span>
+                </div>
+                <p style="font-size:13px;color:var(--on-surface-variant);">Ticket received and acknowledged. Will visit Block C Room 402 by 2 PM today.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Reply Box -->
+          <div style="margin-top:28px;padding-top:24px;border-top:1px solid rgba(255,255,255,0.3);">
+            <label class="form-label" style="margin-bottom:8px;">Add a Follow-Up Message</label>
+            <div style="position:relative;">
+              <textarea class="form-input form-textarea" rows="3" placeholder="Write a follow-up or additional information…" style="padding-bottom:52px;"></textarea>
+              <div style="position:absolute;bottom:14px;right:14px;display:flex;gap:8px;">
+                <button style="background:none;border:none;cursor:pointer;color:var(--on-surface-variant);padding:4px;" title="Attach">
+                  <span class="material-symbols-outlined" style="font-size:20px">attach_file</span>
+                </button>
+                <button class="btn btn-primary btn-sm" onclick="this.textContent='Sending…';setTimeout(()=>{this.textContent='Send';},800)">
+                  Send
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ── Right Column ── -->
+      <div style="display:flex;flex-direction:column;gap:16px;position:sticky;top:88px;">
+
+        <!-- Ticket Info -->
+        <div class="glass-card" style="border-radius:20px;padding:20px;">
+          <h4 style="font-size:15px;font-weight:700;margin-bottom:16px;">Ticket Info</h4>
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div>
+              <p class="text-label-caps" style="color:var(--on-surface-variant);margin-bottom:2px;">Ticket ID</p>
+              <p class="text-mono" id="ticket-id-sidebar">Loading...</p>
+            </div>
+            <div>
+              <p class="text-label-caps" style="color:var(--on-surface-variant);margin-bottom:2px;">Department</p>
+              <p style="font-size:14px;font-weight:600;" id="sidebar-dept">Maintenance</p>
+            </div>
+            <div>
+              <p class="text-label-caps" style="color:var(--on-surface-variant);margin-bottom:2px;">Status</p>
+              <span class="badge badge-open" id="status-badge-sidebar">Open</span>
+            </div>
+            <div>
+              <p class="text-label-caps" style="color:var(--on-surface-variant);margin-bottom:2px;">Priority</p>
+              <span class="badge badge-high" id="priority-badge-sidebar">High</span>
+            </div>
+            <div>
+              <p class="text-label-caps" style="color:var(--on-surface-variant);margin-bottom:2px;">Assigned To</p>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <div id="sidebar-assignee-avatar" style="width:28px;height:28px;background:rgba(0,63,177,0.1);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:var(--primary);">NO</div>
+                <span id="sidebar-assignee-name" style="font-size:14px;font-weight:600;">Nodal Officer</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="glass-card" style="border-radius:20px;padding:20px;">
+          <h4 style="font-size:15px;font-weight:700;margin-bottom:14px;">Quick Actions</h4>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <button class="btn btn-secondary btn-full btn-sm" style="justify-content:flex-start;gap:8px;" id="escalate-issue-btn" onclick="showComingSoon('Escalate Issue')">
+              <span class="material-symbols-outlined" style="font-size:17px">escalator_warning</span> Escalate Issue
+            </button>
+            <!-- Admin: Start Working -->
+            <button class="btn btn-secondary btn-full btn-sm" style="justify-content:flex-start;gap:8px;display:none;" id="start-working-btn" onclick="confirmStartWorking()">
+              <span class="material-symbols-outlined" style="font-size:17px;color:#2563eb">play_circle</span> Start Working
+            </button>
+            <!-- Admin: Reassign -->
+            <button class="btn btn-secondary btn-full btn-sm" style="justify-content:flex-start;gap:8px;display:none;" id="reassign-btn" onclick="openReassignModal()">
+              <span class="material-symbols-outlined" style="font-size:17px">swap_horiz</span> Reassign Officer
+            </button>
+            <button class="btn btn-secondary btn-full btn-sm" style="justify-content:flex-start;gap:8px;" id="mark-resolved-btn" onclick="openResolveModal()" style="display:none;">
+              <span class="material-symbols-outlined" style="font-size:17px">mark_email_read</span> Mark Resolved
+            </button>
+            <button class="btn btn-secondary btn-full btn-sm" style="justify-content:flex-start;gap:8px;" onclick="window.print()">
+              <span class="material-symbols-outlined" style="font-size:17px">print</span> Print Ticket
+            </button>
+            <a id="sidebar-feedback-btn" href="feedback.html" class="btn btn-primary btn-full btn-sm" style="justify-content:flex-start;gap:8px;display:none;">
+              <span class="material-symbols-outlined" style="font-size:17px;font-variation-settings:'FILL' 1">auto_awesome</span> Rate &amp; Earn XP
+            </a>
+          </div>
+        </div>
+
+        <!-- Rating / Feedback Card (dynamic) -->
+        <div class="glass-card" id="rating-feedback-card" style="border-radius:20px;padding:20px;text-align:center;opacity:0.55;">
+          <span class="material-symbols-outlined" style="font-size:32px;color:var(--outline);" id="rating-card-icon">star</span>
+          <p style="font-size:12px;font-weight:700;color:var(--on-surface-variant);margin-top:6px;" id="rating-card-label">Rate resolution after ticket closes</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script type="module" src="firebase-db.js"></script>
+<script type="module">
+  let _userIsAdmin = false;
+  let _userIsResolver = false;
+  let _currentUserUid = null;
+  let _currentTicketRef = null;
+  let _currentTicketCategory = 'General';
+
+  const ticketId = new URLSearchParams(window.location.search).get('id');
+
+  if (!ticketId) {
+    alert("No ticket ID provided!");
+    window.location.href = 'dashboard.html';
+  }
+
+  function waitForDB(cb, attempts) {
+    attempts = attempts || 0;
+    if (window.TicketSyncDB) { cb(); return; }
+    if (attempts > 50) { console.error('TicketSyncDB not available'); return; }
+    setTimeout(function() { waitForDB(cb, attempts + 1); }, 100);
+  }
+
+  waitForDB(function() {
+  window.TicketSyncDB.onAuthStateChanged((user) => {
+    if (!user) {
+      window.location.href = 'login.html';
+      return;
+    }
+
+    // Set user profile details in header
+    const initials = user.name ? user.name.split(' ').map(n => n[0]).join('').substring(0,2).toUpperCase() : '?';
+    document.getElementById('header-avatar').textContent = initials;
+
+    // Setup dynamic sidebar based on user role
+    const sidebar = document.querySelector('aside.layout-sidebar');
+    const isAdmin = user.role === "Admin" || user.role === "Faculty";
+    _userIsAdmin = isAdmin;
+    _userIsResolver = user.role === 'Resolver';
+    _currentUserUid = user.uid;
+    if (sidebar) {
+      if (isAdmin) {
+        sidebar.innerHTML = `
+          <div style="padding: 24px 20px 12px;display:flex;align-items:center;gap:10px;">
+            <div style="width:40px;height:40px;background:rgba(0,63,177,0.1);border:1px solid rgba(0,63,177,0.15);border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--primary);">
+              <span class="material-symbols-outlined">admin_panel_settings</span>
+            </div>
+            <div>
+              <div style="font-size:15px;font-weight:700;color:var(--on-surface);" id="sidebar-logo-title">${user.name || 'Admin'}</div>
+              <div style="font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.1em;color:rgba(0,63,177,0.6);" id="sidebar-logo-sub">${user.role || 'Faculty'}</div>
+            </div>
+          </div>
+
+          <nav class="sidebar-nav" style="margin-top:16px;">
+            <a href="admin-dashboard.html" class="nav-item"><span class="material-symbols-outlined">dashboard</span>Executive Overview</a>
+            <a href="admin-dashboard.html#dept" class="nav-item"><span class="material-symbols-outlined">analytics</span>Dept. Performance</a>
+            <a href="admin-dashboard.html#sla" class="nav-item"><span class="material-symbols-outlined">timer</span>SLA Analytics</a>
+            <a href="admin-dashboard.html#all-tickets" class="nav-item"><span class="material-symbols-outlined">confirmation_number</span>All Tickets</a>
+            <a href="notifications.html" class="nav-item"><span class="material-symbols-outlined">notifications</span>Notifications</a>
+            <a href="settings.html" class="nav-item"><span class="material-symbols-outlined">settings</span>Settings</a>
+            <a href="#" class="nav-item" id="logout-btn">
+              <span class="material-symbols-outlined">logout</span>Logout
+            </a>
+          </nav>
+
+          <div style="margin-top:auto;padding:16px;border-top:1px solid rgba(0,0,0,0.05);">
+            <!-- <button class="btn btn-primary btn-full" style="margin-bottom:12px;font-size:12px;padding:10px;" onclick="alert('Generating report...')">
+              <span class="material-symbols-outlined" style="font-size:16px">summarize</span> Generate NAAC Report
+            </button> -->
+          </div>
+        `;
+      } else {
+        sidebar.innerHTML = `
+          <div class="sidebar-logo">
+            <div class="sidebar-logo-icon">
+              <span class="material-symbols-outlined" style="font-variation-settings:'FILL' 1">confirmation_number</span>
+            </div>
+            <div>
+              <div class="sidebar-logo-title" id="sidebar-logo-title">${user.name || 'Student'}</div>
+              <div class="sidebar-logo-sub" id="sidebar-logo-sub">${user.organization || 'TicketSync'}</div>
+            </div>
+          </div>
+
+          <a href="raise-complaint.html" class="btn-new-ticket">
+            <span class="material-symbols-outlined" style="font-size:18px">add_circle</span>
+            New Ticket
+          </a>
+
+          <nav class="sidebar-nav">
+            <a href="dashboard.html" class="nav-item">
+              <span class="material-symbols-outlined">dashboard</span>
+              Dashboard
+            </a>
+            <a href="my-tickets.html" class="nav-item">
+              <span class="material-symbols-outlined">confirmation_number</span>
+              My Tickets
+            </a>
+            <a href="raise-complaint.html" class="nav-item">
+              <span class="material-symbols-outlined">add_circle</span>
+              Raise Complaint
+            </a>
+            <a href="notifications.html" class="nav-item">
+              <span class="material-symbols-outlined">notifications</span>
+              Notifications
+            </a>
+            <a href="settings.html" class="nav-item">
+              <span class="material-symbols-outlined">settings</span>
+              Settings
+            </a>
+          </nav>
+
+          <div class="sidebar-footer">
+            <a href="#" class="nav-item" id="logout-btn">
+              <span class="material-symbols-outlined">logout</span>
+              Logout
+            </a>
+            <a href="#help" class="nav-item">
+              <span class="material-symbols-outlined">contact_support</span>
+              Help
+            </a>
+          </div>
+        `;
+      }
+      
+      // Wire up logout button dynamically
+      const logoutBtn = sidebar.querySelector('#logout-btn');
+      if (logoutBtn) {
+        logoutBtn.addEventListener('click', async (e) => {
+          e.preventDefault();
+          await window.TicketSyncDB.signOut();
+          window.location.href = 'login.html';
+        });
+      }
+    }
+
+    // Listen to specific ticket details in real-time (Supabase)
+    window.TicketSyncDB.subscribeToTicket(ticketId, (ticket) => {
+      if (ticket) {
+        renderTicketDetails(ticket);
+        return;
+      }
+      alert("Ticket not found!");
+      window.location.href = 'dashboard.html';
+    });
+  });
+  }); // end waitForDB
+
+  // Icon and label mappings
+  const deptMap = {
+    "Hostel": { icon: "hotel", label: "Maintenance" },
+    "Mess": { icon: "restaurant", label: "Catering" },
+    "Wi-Fi & IT": { icon: "router", label: "Wi-Fi & IT" },
+    "Repair": { icon: "construction", label: "Maintenance" }
+  };
+
+  function getDeptInfo(category) {
+    return deptMap[category] || { icon: "confirmation_number", label: "General" };
+  }
+
+  const RESOLVER_POOL_CLIENT = {
+    "Hostel": [
+      { name: "Rajesh Kumar", role: "Hostel Warden", initials: "RK", email: "rajesh.kumar@ticketsync.edu" },
+      { name: "Aarav Mehta", role: "Block Supervisor", initials: "AM", email: "aarav.mehta@ticketsync.edu" },
+      { name: "Suresh Pillai", role: "Care Taker", initials: "SP", email: "suresh.pillai@ticketsync.edu" }
+    ],
+    "Mess": [
+      { name: "Sanjay Patel", role: "Mess Committee Head", initials: "SP", email: "sanjay.patel@ticketsync.edu" },
+      { name: "Vikram Malhotra", role: "Catering Supervisor", initials: "VM", email: "vikram.malhotra@ticketsync.edu" },
+      { name: "Ananya Iyer", role: "Nutrition Inspector", initials: "AI", email: "ananya.iyer@ticketsync.edu" }
+    ],
+    "Wi-Fi & IT": [
+      { name: "Amit Sharma", role: "Senior Systems Engineer", initials: "AS", email: "amit.sharma@ticketsync.edu" },
+      { name: "Neha Gupta", role: "Network Administrator", initials: "NG", email: "neha.gupta@ticketsync.edu" },
+      { name: "Karan Johar", role: "IT Desk Coordinator", initials: "KJ", email: "karan.johar@ticketsync.edu" }
+    ],
+    "Repair": [
+      { name: "Ramesh Prasad", role: "Maintenance Lead", initials: "RP", email: "ramesh.prasad@ticketsync.edu" },
+      { name: "Priya Sharma", role: "Facilities Manager", initials: "PS", email: "priya.sharma@ticketsync.edu" },
+      { name: "Sunil Verma", role: "Electrician Supervisor", initials: "SV", email: "sunil.verma@ticketsync.edu" }
+    ],
+    "General": [
+      { name: "Rahul Deshmukh", role: "Student Coordinator", initials: "RD", email: "rahul.deshmukh@ticketsync.edu" },
+      { name: "Deepak Mishra", role: "Administrative Officer", initials: "DM", email: "deepak.mishra@ticketsync.edu" }
+    ]
+  };
+
+  function getResolverFromTicket(ticket) {
+    // Prefer stored resolver from dynamic allocation in DB
+    if (ticket.assignedToName) {
+      return {
+        name: ticket.assignedToName,
+        role: ticket.assignedToRole || 'Nodal Officer',
+        initials: ticket.assignedToInitials || ticket.assignedToName.split(' ').map(n => n[0]).join('').substring(0,2).toUpperCase(),
+        email: ticket.assignedToEmail || ''
+      };
+    }
+    // Fallback: hash-based from local pool
+    const list = RESOLVER_POOL_CLIENT[ticket.category] || RESOLVER_POOL_CLIENT["General"];
+    let hash = 0;
+    const id = ticket.ticketId || ticket.id || '';
+    for (let i = 0; i < id.length; i++) {
+      hash = id.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    return list[Math.abs(hash) % list.length];
+  }
+
+  let timerInterval = null;
+
+  function startSLACountdown(ticket) {
+    if (timerInterval) clearInterval(timerInterval);
+
+    const bar = document.getElementById('sla-fill-bar');
+    const consumedText = document.getElementById('sla-consumed-text');
+    const timerBadge = document.getElementById('timer-badge');
+
+    function update() {
+      if (ticket.status === "Resolved") {
+        bar.style.width = "100%";
+        bar.style.background = "#10b981";
+        consumedText.textContent = "Completed successfully!";
+        timerBadge.textContent = "Resolved";
+        timerBadge.className = "badge badge-resolved";
+        clearInterval(timerInterval);
+        return;
+      }
+
+      const now = new Date();
+      const deadline = new Date(ticket.deadline);
+      const createdAt = new Date(ticket.createdAt);
+      
+      const totalSLA = deadline - createdAt;
+      const elapsed = now - createdAt;
+      const remaining = deadline - now;
+
+      if (remaining > 0) {
+        // Consumed percentage goes from 0% at createdAt to 100% at deadline
+        const consumedPercent = Math.max(0, Math.min(100, (elapsed / totalSLA) * 100));
+        bar.style.width = `${consumedPercent}%`;
+        bar.style.background = ticket.priority === "High" ? "#f59e0b" : "#1e40af";
+        consumedText.textContent = `${Math.round(consumedPercent)}% SLA time consumed`;
+
+        // Format remaining: Xh Ym Zs remaining
+        const diffMs = remaining;
+        const diffHrs = Math.floor(diffMs / 3600000);
+        const diffMins = Math.floor((diffMs % 3600000) / 60000);
+        const diffSecs = Math.floor((diffMs % 60000) / 1000);
+
+        let timerText = "⚠ ";
+        if (diffHrs > 0) timerText += `${diffHrs}h `;
+        timerText += `${diffMins}m ${diffSecs}s remaining`;
+        timerBadge.textContent = timerText;
+        timerBadge.className = "badge badge-open";
+      } else {
+        bar.style.width = "100%";
+        bar.style.background = "#ef4444";
+        consumedText.textContent = "SLA Target Breached";
+        timerBadge.textContent = "Breached";
+        timerBadge.className = "badge badge-critical";
+        clearInterval(timerInterval);
+      }
+    }
+
+    update();
+    timerInterval = setInterval(update, 1000);
+  }
+
+  function formatShortDate(dateValue) {
+    if (!dateValue) return "Pending";
+    const date = new Date(dateValue);
+    if (Number.isNaN(date.getTime())) return "Pending";
+    return date.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function addHours(dateValue, hours) {
+    const date = new Date(dateValue);
+    if (Number.isNaN(date.getTime())) return null;
+    date.setHours(date.getHours() + hours);
+    return date;
+  }
+
+  function getTechnicianArrival(ticket) {
+    const priorityHours = { High: 6, Medium: 12, Low: 24 };
+    const fallbackHours = Math.max(4, Math.min(24, Math.round((ticket.etaHours || 48) * 0.25)));
+    const estimateBase = ticket.assignedToName || ticket.assignedTo ? (ticket.updatedAt || ticket.createdAt) : null;
+    return estimateBase ? addHours(estimateBase, priorityHours[ticket.priority] || fallbackHours) : null;
+  }
+
+  function escapeHtml(value) {
+    return String(value || '').replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[ch]));
+  }
+
+  function trackingState(ticket) {
+    if (ticket.status === 'Resolved') return 'resolved';
+    if (ticket.status === 'In Progress') return 'progress';
+    if (ticket.assignedToName || ticket.assignedTo) return 'assigned';
+    return 'open';
+  }
+
+  function renderTrackingProgress(ticket, assignee) {
+    const grid = document.getElementById('tracking-grid');
+    const summary = document.getElementById('tracking-summary-badge');
+    if (!grid) return;
+
+    const state = trackingState(ticket);
+    const arrival = getTechnicianArrival(ticket);
+    const resolverName = assignee?.name || 'Resolver';
+    const resolverRole = assignee?.role || 'Technician';
+    const updatedAt = ticket.updatedAt || ticket.createdAt;
+
+    const stepClass = (step) => {
+      const order = { raised: 1, assigned: 2, progress: 3, resolved: 4 };
+      const current = { open: 'raised', assigned: 'assigned', progress: 'progress', resolved: 'resolved' }[state];
+      if (order[step] < order[current]) return 'done';
+      if (step === current) return state === 'open' ? 'waiting' : 'current';
+      return '';
+    };
+
+    const assignedMeta = state === 'open' ? 'Awaiting admin assignment' : resolverName;
+    const assignedCopy = state === 'open'
+      ? 'Admin will assign this complaint to the right team member.'
+      : `${resolverRole} has been mapped to this ticket.`;
+    const progressMeta = state === 'open'
+      ? 'After assignment'
+      : state === 'assigned'
+        ? `Expected by ${formatShortDate(arrival)}`
+        : 'Work started';
+    const progressCopy = state === 'open'
+      ? 'A technician ETA will appear once admin assigns this ticket.'
+      : state === 'assigned'
+        ? 'Arrival window is estimated from priority and assignment time.'
+        : 'Resolver accepted the ticket and work is currently in progress.';
+    const resolvedMeta = state === 'resolved' ? formatShortDate(updatedAt) : `Target ${formatShortDate(ticket.deadline)}`;
+    const resolvedCopy = state === 'resolved'
+      ? (ticket.resolutionNotes || 'Issue was marked resolved by the team.')
+      : 'Final closure must happen before the SLA target time.';
+
+    const steps = [
+      {
+        key: 'raised',
+        icon: 'report',
+        title: 'Problem Started',
+        meta: formatShortDate(ticket.createdAt),
+        copy: 'Complaint raised by student and logged in TicketSync.'
+      },
+      {
+        key: 'assigned',
+        icon: 'assignment_ind',
+        title: 'Assigned To Team',
+        meta: assignedMeta,
+        copy: assignedCopy
+      },
+      {
+        key: 'progress',
+        icon: 'engineering',
+        title: state === 'progress' || state === 'resolved' ? 'Work In Progress' : 'Technician Will Arrive',
+        meta: progressMeta,
+        copy: progressCopy
+      },
+      {
+        key: 'resolved',
+        icon: 'task_alt',
+        title: 'Resolved',
+        meta: resolvedMeta,
+        copy: resolvedCopy
+      }
+    ];
+
+    grid.innerHTML = steps.map((step) => `
+      <div class="tracking-step ${stepClass(step.key)}">
+        <div class="tracking-step-icon">
+          <span class="material-symbols-outlined" style="font-size:19px;font-variation-settings:'FILL' 1">${step.icon}</span>
+        </div>
+        <div class="tracking-step-title">${escapeHtml(step.title)}</div>
+        <div class="tracking-step-meta">${escapeHtml(step.meta)}</div>
+        <div class="tracking-step-copy">${escapeHtml(step.copy)}</div>
+      </div>
+    `).join('');
+
+    if (summary) {
+      summary.className = 'badge';
+      if (state === 'resolved') {
+        summary.classList.add('badge-resolved');
+        summary.textContent = 'Resolved';
+      } else if (state === 'progress') {
+        summary.classList.add('badge-progress');
+        summary.textContent = 'Work in progress';
+      } else if (state === 'assigned') {
+        summary.classList.add('badge-open');
+        summary.textContent = 'Technician ETA set';
+      } else {
+        summary.classList.add('badge-open');
+        summary.textContent = 'Waiting for assignment';
+      }
+    }
+  }
+
+  function renderStars(rating) {
+    const value = Math.max(0, Math.min(5, Number(rating) || 0));
+    return Array.from({ length: 5 }, (_, index) => (
+      `<span style="font-size:24px;color:${index < value ? '#f59e0b' : 'var(--outline-variant)'};">★</span>`
+    )).join('');
+  }
+
+  async function renderFeedbackCard(ticket, feedbackHref) {
+    const feedbackCard = document.getElementById('rating-feedback-card');
+    const sidebarFeedbackBtn = document.getElementById('sidebar-feedback-btn');
+    if (!feedbackCard) return;
+
+    if (sidebarFeedbackBtn) sidebarFeedbackBtn.style.display = 'none';
+
+    if (ticket.status !== 'Resolved') {
+      feedbackCard.style.opacity = '0.55';
+      feedbackCard.innerHTML = `
+        <span class="material-symbols-outlined" style="font-size:32px;color:var(--outline);" id="rating-card-icon">star</span>
+        <p style="font-size:12px;font-weight:700;color:var(--on-surface-variant);margin-top:6px;" id="rating-card-label">Rate resolution after ticket closes</p>
+      `;
+      return;
+    }
+
+    if (ticket.feedbackSubmitted && (_userIsAdmin || _userIsResolver)) {
+      feedbackCard.style.opacity = '1';
+      feedbackCard.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:10px;">
+          <span class="material-symbols-outlined" style="color:#f59e0b;font-size:20px;font-variation-settings:'FILL' 1">star</span>
+          <p style="font-size:13px;font-weight:800;color:var(--on-surface);">Student Rating</p>
+        </div>
+        <div style="display:flex;justify-content:center;gap:2px;margin-bottom:10px;">${renderStars(0)}</div>
+        <p style="font-size:11px;color:var(--on-surface-variant);line-height:1.5;margin-bottom:0;">Loading feedback rating...</p>
+      `;
+      try {
+        const feedback = await window.TicketSyncDB.getTicketFeedback(ticket.id || ticket.ticketId || ticketId);
+        if (feedback) {
+          feedbackCard.innerHTML = `
+            <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:8px;">
+              <span class="material-symbols-outlined" style="color:#f59e0b;font-size:20px;font-variation-settings:'FILL' 1">star</span>
+              <p style="font-size:13px;font-weight:800;color:var(--on-surface);">Student Rating</p>
+            </div>
+            <div style="display:flex;justify-content:center;gap:2px;margin-bottom:6px;">${renderStars(feedback.rating)}</div>
+            <p style="font-size:18px;font-weight:800;color:var(--on-surface);margin-bottom:6px;">${feedback.rating}/5</p>
+            ${feedback.comment ? `<p style="font-size:11px;color:var(--on-surface-variant);line-height:1.5;margin:0;">"${escapeHtml(feedback.comment)}"</p>` : '<p style="font-size:11px;color:var(--on-surface-variant);line-height:1.5;margin:0;">No written comment added.</p>'}
+          `;
+        } else {
+          feedbackCard.innerHTML = `
+            <span class="material-symbols-outlined" style="font-size:30px;color:var(--outline);">star</span>
+            <p style="font-size:12px;font-weight:700;color:var(--on-surface-variant);margin-top:6px;">Feedback marked submitted, rating not found</p>
+          `;
+        }
+      } catch (err) {
+        console.warn('Could not load ticket feedback:', err);
+        const permissionBlocked = String(err?.message || '').toLowerCase().includes('permission')
+          || String(err?.code || '') === '42501';
+        feedbackCard.innerHTML = `
+          <span class="material-symbols-outlined" style="font-size:30px;color:var(--outline);">star</span>
+          <p style="font-size:12px;font-weight:800;color:var(--on-surface);margin-top:6px;">Rating not visible</p>
+          <p style="font-size:11px;color:var(--on-surface-variant);line-height:1.5;margin-top:6px;">${permissionBlocked ? 'Supabase feedback read policy needs to be applied for admin/resolver.' : escapeHtml(err?.message || 'Could not load feedback rating.')}</p>
+        `;
+      }
+      return;
+    }
+
+    if (ticket.feedbackSubmitted) {
+      feedbackCard.style.opacity = '1';
+      feedbackCard.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:8px;">
+          <span class="material-symbols-outlined" style="color:#059669;font-size:22px;font-variation-settings:'FILL' 1">check_circle</span>
+          <p style="font-size:13px;font-weight:700;color:var(--on-surface);">Feedback Submitted</p>
+        </div>
+        <p style="font-size:11px;color:var(--on-surface-variant);line-height:1.5;margin-bottom:0;">Thank you for sharing your experience! You earned XP rewards for this response.</p>
+      `;
+      return;
+    }
+
+    feedbackCard.style.opacity = '1';
+    feedbackCard.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:10px;">
+        <span class="material-symbols-outlined" style="font-size:18px;color:#f59e0b;font-variation-settings:'FILL' 1">star</span>
+        <p style="font-size:13px;font-weight:700;color:var(--on-surface);">Rate Your Experience</p>
+      </div>
+      <p style="font-size:11px;color:var(--on-surface-variant);margin-bottom:14px;line-height:1.5;">Your ticket is resolved - share feedback &amp; earn XP rewards</p>
+      <div style="display:flex;gap:4px;justify-content:center;margin-bottom:14px;">
+        ${renderStars(3)}
+      </div>
+      <div style="display:inline-flex;align-items:center;gap:5px;padding:3px 12px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.25);border-radius:999px;margin-bottom:14px;">
+        <span class="material-symbols-outlined" style="font-size:12px;color:#b45309;font-variation-settings:'FILL' 1">auto_awesome</span>
+        <span style="font-size:11px;font-weight:800;color:#b45309;">Earn up to +200 XP</span>
+      </div>
+      <a href="${feedbackHref}" class="btn btn-primary btn-full btn-sm" style="justify-content:center;gap:6px;">
+        <span class="material-symbols-outlined" style="font-size:15px">rate_review</span>
+        Give Feedback
+      </a>
+    `;
+    if (sidebarFeedbackBtn) {
+      sidebarFeedbackBtn.href = feedbackHref;
+      sidebarFeedbackBtn.style.display = 'flex';
+    }
+  }
+
+  function renderTicketDetails(ticket) {
+    // Show content, hide spinner
+    document.getElementById('ticket-detail-content').style.display = 'block';
+    document.getElementById('loading-spinner').style.display = 'none';
+
+    const assignee = getResolverFromTicket(ticket);
+
+    // Update assignee details in UI from stored/derived data
+    document.getElementById('sla-assigned-to').textContent = assignee.name;
+    document.getElementById('sidebar-assignee-name').textContent = assignee.name;
+    document.getElementById('sidebar-assignee-avatar').textContent = assignee.initials;
+
+    // 1. Text Info
+    document.getElementById('breadcrumb-id').textContent = ticket.ticketId;
+    document.getElementById('ticket-id-header').textContent = ticket.ticketId;
+    document.getElementById('ticket-id-sidebar').textContent = ticket.ticketId;
+    document.getElementById('ticket-title').textContent = ticket.title;
+    document.getElementById('ticket-description-text').textContent = ticket.description;
+
+    const attachContainer = document.getElementById('ticket-attachment-container');
+    if (ticket.attachmentUrl) {
+      document.getElementById('attachment-filename').textContent = ticket.attachmentName || 'attachment.png';
+      document.getElementById('attachment-download').href = ticket.attachmentUrl;
+      attachContainer.style.display = 'block';
+    } else {
+      attachContainer.style.display = 'none';
+    }
+
+    // Badges
+    const statusBadge = document.getElementById('status-badge');
+    const statusBadgeSidebar = document.getElementById('status-badge-sidebar');
+    const borderCard = document.getElementById('header-card');
+
+    statusBadge.textContent = ticket.status;
+    statusBadgeSidebar.textContent = ticket.status;
+
+    // Clean old classes
+    statusBadge.className = "badge";
+    statusBadgeSidebar.className = "badge";
+    borderCard.style.borderLeft = "4px solid #f59e0b";
+
+    if (ticket.status === "Open") {
+      statusBadge.classList.add("badge-open");
+      statusBadgeSidebar.classList.add("badge-open");
+      borderCard.style.borderLeft = "4px solid #f59e0b";
+    } else if (ticket.status === "In Progress") {
+      statusBadge.classList.add("badge-progress");
+      statusBadgeSidebar.classList.add("badge-progress");
+      borderCard.style.borderLeft = "4px solid #1e40af";
+    } else if (ticket.status === "Resolved") {
+      statusBadge.classList.add("badge-resolved");
+      statusBadgeSidebar.classList.add("badge-resolved");
+      borderCard.style.borderLeft = "4px solid #10b981";
+    }
+
+    // Priority badge
+    const priorityBadge = document.getElementById('priority-badge');
+    const priorityBadgeSidebar = document.getElementById('priority-badge-sidebar');
+    priorityBadge.textContent = `${ticket.priority} Priority`;
+    priorityBadgeSidebar.textContent = ticket.priority;
+
+    priorityBadge.className = "badge";
+    priorityBadgeSidebar.className = "badge";
+    if (ticket.priority === "High") {
+      priorityBadge.classList.add("badge-critical");
+      priorityBadgeSidebar.classList.add("badge-critical");
+    } else if (ticket.priority === "Medium") {
+      priorityBadge.classList.add("badge-progress");
+      priorityBadgeSidebar.classList.add("badge-progress");
+    } else {
+      priorityBadge.classList.add("badge-open");
+      priorityBadgeSidebar.classList.add("badge-open");
+    }
+
+    // Metadata
+    const dept = getDeptInfo(ticket.category);
+    document.getElementById('meta-dept').innerHTML = `<span class="material-symbols-outlined" style="font-size:16px">${dept.icon}</span>${dept.label}`;
+    document.getElementById('sidebar-dept').textContent = dept.label;
+    
+    const timeText = new Date(ticket.createdAt).toLocaleString();
+    document.getElementById('meta-time').innerHTML = `<span class="material-symbols-outlined" style="font-size:16px">schedule</span>${timeText}`;
+    document.getElementById('meta-subcat').innerHTML = `<span class="material-symbols-outlined" style="font-size:16px">apartment</span>${ticket.subcategory}`;
+
+    // SLA Details
+    const formatOptions = { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' };
+    document.getElementById('sla-raised-time').textContent = new Date(ticket.createdAt).toLocaleString([], formatOptions);
+    document.getElementById('sla-target-time').textContent = new Date(ticket.deadline).toLocaleString([], formatOptions);
+    
+    // Start SLA Countdown Timer
+    startSLACountdown(ticket);
+    renderTrackingProgress(ticket, assignee);
+
+    // 3. Render Timeline
+    const timeline = document.querySelector('.timeline');
+    let timelineHTML = `
+      <!-- Event 1: Creation -->
+      <div class="timeline-event">
+        <div class="timeline-dot timeline-dot-primary">
+          <span class="material-symbols-outlined" style="font-size:12px;font-variation-settings:'FILL' 1">add_circle</span>
+        </div>
+        <div class="timeline-card">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="width:32px;height:32px;background:rgba(0,63,177,0.1);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--primary);font-weight:800;font-size:12px;">US</div>
+              <div>
+                <p style="font-size:13px;font-weight:700;">You (Student)</p>
+                <p style="font-size:11px;color:var(--on-surface-variant);">Raised complaint</p>
+              </div>
+            </div>
+            <span style="font-size:11px;color:var(--on-surface-variant);">${new Date(ticket.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+          </div>
+          <p style="font-size:13px;color:var(--on-surface-variant);">Complaint raised and submitted via TicketSync Portal.</p>
+        </div>
+      </div>
+      <!-- Event 2: Auto-routing System -->
+      <div class="timeline-event">
+        <div class="timeline-dot timeline-dot-glass">
+          <span class="material-symbols-outlined" style="font-size:12px">smart_toy</span>
+        </div>
+        <div class="timeline-system">
+          <span class="material-symbols-outlined" style="font-size:18px;color:var(--primary);">auto_fix_high</span>
+          <span>Ticket auto-classified as <strong>${ticket.category} &gt; ${ticket.subcategory}</strong> and dynamically allocated to <strong>${assignee.name}</strong> (${assignee.role})</span>
+        </div>
+      </div>
+    `;
+
+    // If Resolved, show completion event
+    if (ticket.status === "Resolved") {
+      timelineHTML += `
+        <!-- Event 3: Resolution -->
+        <div class="timeline-event">
+          <div class="timeline-dot timeline-dot-glass" style="background:#d1fae5; color:#059669;">
+            <span class="material-symbols-outlined" style="font-size:12px">check_circle</span>
+          </div>
+          <div class="timeline-card" style="border-left:4px solid #10b981;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <div style="width:32px;height:32px;background:rgba(16,185,129,0.1);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#059669;font-weight:800;font-size:12px;">AD</div>
+                <div>
+                  <p style="font-size:13px;font-weight:700;">Nodal Admin</p>
+                  <p style="font-size:11px;color:var(--on-surface-variant);">Resolved Complaint</p>
+                </div>
+              </div>
+              <span style="font-size:11px;color:var(--on-surface-variant);">${new Date(ticket.updatedAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+            </div>
+            <p style="font-size:13px;color:var(--on-surface-variant);"><strong>Resolution Notes:</strong> ${ticket.resolutionNotes || "The issue was fixed successfully."}</p>
+          </div>
+        </div>
+      `;
+    } else if (ticket.status === "In Progress") {
+      timelineHTML += `
+        <!-- Event 3: In Progress acknowledgment -->
+        <div class="timeline-event">
+          <div class="timeline-dot timeline-dot-glass">
+            <span class="material-symbols-outlined" style="font-size:12px">person</span>
+          </div>
+          <div class="timeline-card">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <div style="width:32px;height:32px;background:rgba(0,63,177,0.08);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--primary);font-weight:800;font-size:12px;">AD</div>
+                <div>
+                  <p style="font-size:13px;font-weight:700;">Nodal Admin</p>
+                  <p style="font-size:11px;color:var(--on-surface-variant);">Work In Progress</p>
+                </div>
+              </div>
+              <span style="font-size:11px;color:var(--on-surface-variant);">${new Date(ticket.updatedAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+            </div>
+            <p style="font-size:13px;color:var(--on-surface-variant);">Ticket assigned to department technician. Resolution is in progress.</p>
+          </div>
+        </div>
+      `;
+    }
+
+    timeline.innerHTML = timelineHTML;
+
+    // ── Feedback / Rating card activation ──
+    const feedbackCard = document.getElementById('rating-feedback-card');
+    const sidebarFeedbackBtn = document.getElementById('sidebar-feedback-btn');
+    const feedbackHref = `feedback.html?ticketId=${encodeURIComponent(ticketId)}&ticketRef=${encodeURIComponent(ticket.ticketId || '')}&category=${encodeURIComponent(ticket.category || '')}&from=post-resolution`;
+    renderFeedbackCard(ticket, feedbackHref);
+    /*
+
+    if (ticket.status === 'Resolved') {
+      if (ticket.feedbackSubmitted) {
+        // Feedback already submitted: show thank you card
+        feedbackCard.style.opacity = '1';
+        feedbackCard.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:8px;">
+            <span class="material-symbols-outlined" style="color:#059669;font-size:22px;font-variation-settings:'FILL' 1">check_circle</span>
+            <p style="font-size:13px;font-weight:700;color:var(--on-surface);">Feedback Submitted</p>
+          </div>
+          <p style="font-size:11px;color:var(--on-surface-variant);line-height:1.5;margin-bottom:0;">Thank you for sharing your experience! You earned XP rewards for this response.</p>
+        `;
+        if (sidebarFeedbackBtn) {
+          sidebarFeedbackBtn.style.display = 'none';
+        }
+      } else {
+        // Activate feedback card
+        feedbackCard.style.opacity = '1';
+        feedbackCard.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:10px;">
+            <span class="material-symbols-outlined" style="font-size:18px;color:#f59e0b;font-variation-settings:'FILL' 1">star</span>
+            <p style="font-size:13px;font-weight:700;color:var(--on-surface);">Rate Your Experience</p>
+          </div>
+          <p style="font-size:11px;color:var(--on-surface-variant);margin-bottom:14px;line-height:1.5;">Your ticket is resolved — share feedback &amp; earn XP rewards</p>
+          <div style="display:flex;gap:4px;justify-content:center;margin-bottom:14px;">
+            <span style="font-size:28px;color:#f59e0b;">★</span>
+            <span style="font-size:28px;color:#f59e0b;">★</span>
+            <span style="font-size:28px;color:#f59e0b;">★</span>
+            <span style="font-size:28px;color:var(--outline-variant);">★</span>
+            <span style="font-size:28px;color:var(--outline-variant);">★</span>
+          </div>
+          <div style="display:inline-flex;align-items:center;gap:5px;padding:3px 12px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.25);border-radius:999px;margin-bottom:14px;">
+            <span class="material-symbols-outlined" style="font-size:12px;color:#b45309;font-variation-settings:'FILL' 1">auto_awesome</span>
+            <span style="font-size:11px;font-weight:800;color:#b45309;">Earn up to +200 XP</span>
+          </div>
+          <a href="${feedbackHref}" class="btn btn-primary btn-full btn-sm" style="justify-content:center;gap:6px;">
+            <span class="material-symbols-outlined" style="font-size:15px">rate_review</span>
+            Give Feedback
+          </a>
+        `;
+        // Show sidebar feedback button
+        if (sidebarFeedbackBtn) {
+          sidebarFeedbackBtn.href = feedbackHref;
+          sidebarFeedbackBtn.style.display = 'flex';
+        }
+      }
+    } else {
+      // If not resolved, ensure feedback button is hidden and card is disabled
+      if (sidebarFeedbackBtn) {
+        sidebarFeedbackBtn.style.display = 'none';
+      }
+      feedbackCard.style.opacity = '0.55';
+      feedbackCard.innerHTML = `
+        <span class="material-symbols-outlined" style="font-size:32px;color:var(--outline);" id="rating-card-icon">star</span>
+        <p style="font-size:12px;font-weight:700;color:var(--on-surface-variant);margin-top:6px;" id="rating-card-label">Rate resolution after ticket closes</p>
+      `;
+    }
+
+    // ── Admin: Action buttons visibility ──
+    */
+
+    _currentTicketRef = ticket.ticketId || ticketId;
+    _currentTicketCategory = ticket.category || 'General';
+    const markResolvedBtn = document.getElementById('mark-resolved-btn');
+    const startWorkingBtn = document.getElementById('start-working-btn');
+    const reassignBtn = document.getElementById('reassign-btn');
+    const escalateBtn = document.getElementById('escalate-issue-btn');
+    if (_userIsAdmin) {
+      if (escalateBtn) { escalateBtn.style.display = 'none'; }
+      if (ticket.status !== 'Resolved') {
+        if (markResolvedBtn) { markResolvedBtn.style.display = 'flex'; }
+        if (reassignBtn) { reassignBtn.style.display = 'flex'; }
+      } else {
+        if (markResolvedBtn) { markResolvedBtn.style.display = 'none'; }
+        if (reassignBtn) { reassignBtn.style.display = 'none'; }
+      }
+      // Start Working: only if status is Open
+      if (startWorkingBtn) {
+        startWorkingBtn.style.display = (ticket.status === 'Open') ? 'flex' : 'none';
+      }
+    } else {
+      if (escalateBtn) { escalateBtn.style.display = _userIsResolver ? 'none' : 'flex'; }
+      if (markResolvedBtn) { markResolvedBtn.style.display = 'none'; }
+      if (startWorkingBtn) { startWorkingBtn.style.display = 'none'; }
+      if (reassignBtn) { reassignBtn.style.display = 'none'; }
+    }
+
+    // ── Resolver: Accept / Resolve buttons ──
+    let resolverActions = document.getElementById('resolver-actions');
+    if (!resolverActions) {
+      resolverActions = document.createElement('div');
+      resolverActions.id = 'resolver-actions';
+      resolverActions.style.cssText = 'display:flex;gap:12px;margin-top:16px;';
+      const markResolvedContainer = markResolvedBtn ? markResolvedBtn.parentElement : document.querySelector('.ticket-actions, .page-content');
+      if (markResolvedContainer) markResolvedContainer.appendChild(resolverActions);
+    }
+    if (_userIsResolver && ticket.assignedTo === _currentUserUid) {
+      if (ticket.status === 'Open') {
+        resolverActions.innerHTML = `
+          <button onclick="handleResolverAccept()" class="btn btn-primary" style="padding:12px 24px;border-radius:14px;font-weight:700;display:flex;align-items:center;gap:8px;background:#059669;border:none;color:white;cursor:pointer;font-family:inherit;font-size:14px;">
+            <span class="material-symbols-outlined" style="font-size:18px">check</span> Accept Ticket
+          </button>`;
+        resolverActions.style.display = 'flex';
+      } else if (ticket.status === 'In Progress') {
+        resolverActions.innerHTML = `
+          <button onclick="openResolveModal()" class="btn btn-primary" style="padding:12px 24px;border-radius:14px;font-weight:700;display:flex;align-items:center;gap:8px;cursor:pointer;font-family:inherit;font-size:14px;">
+            <span class="material-symbols-outlined" style="font-size:18px">task_alt</span> Mark as Resolved
+          </button>`;
+        resolverActions.style.display = 'flex';
+      } else {
+        resolverActions.style.display = 'none';
+      }
+    } else if (!_userIsAdmin) {
+      resolverActions.style.display = 'none';
+    }
+  } // end renderTicketDetails
+
+  // ── Resolve Modal Logic ──
+
+  window.openResolveModal = function() {
+    const notes = document.getElementById('resolution-notes-input');
+    if (notes) notes.value = '';
+    const label = document.getElementById('resolve-modal-ticket-id');
+    if (label) label.textContent = _currentTicketRef || ticketId;
+    document.getElementById('resolve-overlay').classList.add('open');
+    setTimeout(() => notes && notes.focus(), 150);
+  };
+
+  window.closeResolveModal = function() {
+    document.getElementById('resolve-overlay').classList.remove('open');
+  };
+
+  window.confirmResolve = async function() {
+    const notesEl = document.getElementById('resolution-notes-input');
+    const notes = (notesEl.value || '').trim();
+    if (!notes) {
+      notesEl.style.borderColor = 'var(--error)';
+      notesEl.placeholder = 'Resolution notes are required!';
+      return;
+    }
+    notesEl.style.borderColor = '';
+    const btn = document.getElementById('resolve-confirm-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:17px;animation:spin 1s linear infinite">progress_activity</span> Saving\u2026';
+    try {
+      await window.TicketSyncDB.updateTicketStatus(ticketId, 'Resolved', notes);
+      window.closeResolveModal();
+      let toast = document.getElementById('success-toast');
+      if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'success-toast';
+        toast.style.cssText = 'position:fixed;bottom:32px;left:50%;transform:translateX(-50%) translateY(80px);background:rgba(5,150,105,0.95);backdrop-filter:blur(12px);color:white;padding:12px 24px;border-radius:999px;font-size:14px;font-weight:600;z-index:9999;display:flex;align-items:center;gap:8px;box-shadow:0 8px 32px rgba(0,0,0,0.2);transition:transform 0.35s cubic-bezier(0.34,1.56,0.64,1),opacity 0.3s;opacity:0;pointer-events:none;';
+        document.body.appendChild(toast);
+      }
+      toast.innerHTML = '<span class="material-symbols-outlined" style="font-size:18px">check_circle</span> Ticket resolved! Student will now see the feedback &amp; XP prompt.';
+      toast.style.transform = 'translateX(-50%) translateY(0)'; toast.style.opacity = '1';
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { toast.style.transform = 'translateX(-50%) translateY(80px)'; toast.style.opacity = '0'; }, 4000);
+    } catch (err) {
+      console.error('Error resolving ticket:', err);
+      btn.disabled = false;
+      btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:17px;font-variation-settings:\'FILL\' 1">check_circle</span> Confirm Resolved';
+      alert('Error: ' + (err.message || err));
+    }
+  };
+
+  window.handleResolverAccept = async function() {
+    if (!ticketId) return;
+    try {
+      await window.TicketSyncDB.updateTicketStatus(ticketId, 'In Progress');
+    } catch(err) {
+      alert('Error accepting ticket: ' + err.message);
+    }
+  };
+
+  // ── Start Working ──
+  window.confirmStartWorking = async function() {
+    const btn = document.getElementById('start-working-btn');
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:17px;animation:spin 1s linear infinite">progress_activity</span> Starting…'; }
+    try {
+      await window.TicketSyncDB.updateTicketStatus(ticketId, 'In Progress', '');
+      let toast = document.getElementById('success-toast');
+      if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'success-toast';
+        toast.style.cssText = 'position:fixed;bottom:32px;left:50%;transform:translateX(-50%) translateY(80px);background:rgba(37,99,235,0.95);backdrop-filter:blur(12px);color:white;padding:12px 24px;border-radius:999px;font-size:14px;font-weight:600;z-index:9999;display:flex;align-items:center;gap:8px;box-shadow:0 8px 32px rgba(0,0,0,0.2);transition:transform 0.35s cubic-bezier(0.34,1.56,0.64,1),opacity 0.3s;opacity:0;pointer-events:none;';
+        document.body.appendChild(toast);
+      }
+      toast.innerHTML = '<span class="material-symbols-outlined" style="font-size:18px">sync</span> Ticket is now In Progress! Student has been notified.';
+      toast.style.transform = 'translateX(-50%) translateY(0)'; toast.style.opacity = '1';
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { toast.style.transform = 'translateX(-50%) translateY(80px)'; toast.style.opacity = '0'; }, 4000);
+    } catch (err) {
+      if (btn) { btn.disabled = false; btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:17px;color:#2563eb">play_circle</span> Start Working'; }
+      alert('Error: ' + (err.message || err));
+    }
+  };
+
+  // ── Reassign Modal Logic ──
+  window.openReassignModal = async function() {
+    const label = document.getElementById('reassign-modal-ticket-id');
+    if (label) label.textContent = _currentTicketRef || ticketId;
+    const sel = document.getElementById('reassign-resolver-select');
+    if (sel) {
+      sel.innerHTML = '<option value="">Loading resolvers...</option>';
+      try {
+        const resolvers = await window.TicketSyncDB.getResolvers();
+        if (!resolvers.length) {
+          sel.innerHTML = '<option value="">No active resolvers found</option>';
+        } else {
+          sel.innerHTML = resolvers.map(r => `<option value="${r.uid}" data-name="${r.name}" data-email="${r.email}" data-role="${r.role || 'Resolver'}" data-initials="${r.initials}">${r.name} — ${r.role || 'Resolver'}</option>`).join('');
+        }
+      } catch (err) {
+        sel.innerHTML = '<option value="">Could not load resolvers</option>';
+        console.warn('Could not load resolvers:', err);
+      }
+    }
+    document.getElementById('reassign-overlay').classList.add('open');
+  };
+
+  window.closeReassignModal = function() {
+    document.getElementById('reassign-overlay').classList.remove('open');
+  };
+
+  window.confirmReassign = async function() {
+    const sel = document.getElementById('reassign-resolver-select');
+    const btn = document.getElementById('reassign-confirm-btn');
+    if (!sel || !sel.value) return;
+    const selectedOpt = sel.options[sel.selectedIndex];
+    const resolverUid = sel.value;
+    const resolverName = selectedOpt.dataset.name;
+    const resolverEmail = selectedOpt.dataset.email || "";
+    const resolverRole = selectedOpt.dataset.role;
+    const resolverInitials = selectedOpt.dataset.initials;
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:17px;animation:spin 1s linear infinite">progress_activity</span> Reassigning…';
+    try {
+      await window.TicketSyncDB.updateTicketStatus(ticketId, 'Open', '', {
+        assignedTo: resolverUid,
+        assignedToEmail: resolverEmail,
+        assignedToName: resolverName,
+        assignedToRole: resolverRole,
+        assignedToInitials: resolverInitials
+      });
+      window.closeReassignModal();
+      let toast = document.getElementById('success-toast');
+      if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'success-toast';
+        toast.style.cssText = 'position:fixed;bottom:32px;left:50%;transform:translateX(-50%) translateY(80px);background:rgba(30,32,48,0.95);backdrop-filter:blur(12px);color:white;padding:12px 24px;border-radius:999px;font-size:14px;font-weight:600;z-index:9999;display:flex;align-items:center;gap:8px;box-shadow:0 8px 32px rgba(0,0,0,0.2);transition:transform 0.35s cubic-bezier(0.34,1.56,0.64,1),opacity 0.3s;opacity:0;pointer-events:none;';
+        document.body.appendChild(toast);
+      }
+      toast.innerHTML = `<span class="material-symbols-outlined" style="font-size:18px">swap_horiz</span> Reassigned to ${resolverName}. Student will be notified.`;
+      toast.style.transform = 'translateX(-50%) translateY(0)'; toast.style.opacity = '1';
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { toast.style.transform = 'translateX(-50%) translateY(80px)'; toast.style.opacity = '0'; }, 4000);
+    } catch (err) {
+      btn.disabled = false;
+      btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:17px;font-variation-settings:\'FILL\' 1">swap_horiz</span> Confirm Reassign';
+      alert('Error: ' + (err.message || err));
+    }
+  };
+
+  window.showComingSoon = function(label) {
+    let toast = document.getElementById('coming-soon-toast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'coming-soon-toast';
+      toast.style.cssText = 'position:fixed;bottom:32px;left:50%;transform:translateX(-50%) translateY(80px);background:rgba(30,32,48,0.92);backdrop-filter:blur(12px);color:white;padding:12px 24px;border-radius:999px;font-size:14px;font-weight:600;z-index:9999;display:flex;align-items:center;gap:8px;box-shadow:0 8px 32px rgba(0,0,0,0.2);transition:transform 0.35s cubic-bezier(0.34,1.56,0.64,1),opacity 0.3s;opacity:0;pointer-events:none;';
+      document.body.appendChild(toast);
+    }
+    toast.innerHTML = `<span class="material-symbols-outlined" style="font-size:18px;color:#a5b4fc">construction</span> ${label} \u2014 Coming Soon!`;
+    toast.style.transform = 'translateX(-50%) translateY(0)';
+    toast.style.opacity = '1';
+    clearTimeout(toast._hideTimer);
+    toast._hideTimer = setTimeout(() => {
+      toast.style.transform = 'translateX(-50%) translateY(80px)';
+      toast.style.opacity = '0';
+    }, 2800);
+  };
+</script>
+<script src="global.js"></script>
+<script src="chatbot.js"></script></body>
+</html>

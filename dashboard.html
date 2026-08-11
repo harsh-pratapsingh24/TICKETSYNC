@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg"/>
+  <title>Dashboard | TicketSync</title>
+  <meta name="description" content="Track complaints, monitor progress, and stay updated on resolutions within the institutional workflow."/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="global.css"/>
+  <style>
+    .layout-header { box-shadow: 0 1px 0 rgba(255,255,255,0.2); }
+    .resolve-blob { position: absolute; right: -80px; bottom: -80px; width: 320px; height: 320px; background: rgba(0,63,177,0.08); border-radius: 50%; filter: blur(60px); pointer-events:none; }
+    .support-orb { position: absolute; top: 0; right: 0; width: 120px; height: 120px; background: rgba(255,255,255,0.1); border-radius: 50%; transform: translate(40%, -40%); transition: transform 0.6s ease; }
+    .support-card:hover .support-orb { transform: translate(40%, -40%) scale(1.5); }
+    /* Cancel button */
+    .btn-cancel-ticket, .btn-withdraw {
+      display:inline-flex; align-items:center; gap:4px; padding:6px 14px;
+      border-radius:999px; font-size:11px; font-weight:800; font-family:inherit;
+      border:1.5px solid rgba(186,26,26,0.3); background:rgba(186,26,26,0.06);
+      color:#ba1a1a; cursor:pointer; transition:all 0.2s ease; text-transform:uppercase;
+      letter-spacing:0.04em; white-space:nowrap;
+    }
+    .btn-cancel-ticket:hover, .btn-withdraw:hover { background:rgba(186,26,26,0.12); border-color:rgba(186,26,26,0.5); transform:scale(1.02); }
+    .btn-cancel-ticket:active, .btn-withdraw:active { transform:scale(0.97); }
+    /* Cancel confirmation modal */
+    .cancel-modal-overlay {
+      position:fixed; inset:0; background:rgba(0,0,0,0.4); backdrop-filter:blur(6px);
+      z-index:10000; display:flex; align-items:center; justify-content:center;
+      animation:fadeIn 0.2s ease;
+    }
+    .cancel-modal {
+      background:rgba(255,255,255,0.95); backdrop-filter:blur(20px); border:1px solid rgba(255,255,255,0.5);
+      border-radius:24px; padding:32px; max-width:400px; width:90%; box-shadow:0 24px 48px rgba(0,0,0,0.15);
+      animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    html.dark .cancel-modal { background:rgba(30,32,48,0.95); border-color:rgba(255,255,255,0.1); }
+    @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+    @keyframes slideUp { from { transform:translateY(20px);opacity:0; } to { transform:translateY(0);opacity:1; } }
+  </style>
+  <!-- Dark Mode Init (Prevent FOUC) -->
+  <script>
+    (function() {
+      try {
+        var theme = localStorage.getItem('theme');
+        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (theme === 'dark' || (!theme && prefersDark)) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+<!-- Mesh Background -->
+<div class="bg-mesh">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+</div>
+
+<!-- Sidebar -->
+<aside class="layout-sidebar glass-sidebar">
+  <div class="sidebar-logo">
+    <div class="sidebar-logo-icon">
+      <span class="material-symbols-outlined" style="font-variation-settings:'FILL' 1">confirmation_number</span>
+    </div>
+    <div>
+      <div class="sidebar-logo-title">Student Portal</div>
+      <div class="sidebar-logo-sub">TicketSync Official</div>
+    </div>
+  </div>
+
+  <a href="raise-complaint.html" class="btn-new-ticket">
+    <span class="material-symbols-outlined" style="font-size:18px">add_circle</span>
+    New Ticket
+  </a>
+
+  <nav class="sidebar-nav">
+    <a href="dashboard.html" class="nav-item active">
+      <span class="material-symbols-outlined">dashboard</span>
+      Dashboard
+    </a>
+    <a href="my-tickets.html" class="nav-item">
+      <span class="material-symbols-outlined">confirmation_number</span>
+      My Tickets
+    </a>
+    <a href="raise-complaint.html" class="nav-item">
+      <span class="material-symbols-outlined">add_circle</span>
+      Raise Complaint
+    </a>
+    <a href="notifications.html" class="nav-item">
+      <span class="material-symbols-outlined">notifications</span>
+      Notifications
+    </a>
+    <a href="settings.html" class="nav-item">
+      <span class="material-symbols-outlined">settings</span>
+      Settings
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <a href="#" class="nav-item" id="logout-btn">
+      <span class="material-symbols-outlined">logout</span>
+      Logout
+    </a>
+    <a href="#help" class="nav-item">
+      <span class="material-symbols-outlined">contact_support</span>
+      Help
+    </a>
+  </div>
+</aside>
+
+<!-- Top Header -->
+<header class="layout-header glass-header">
+  <div style="display:flex;align-items:center;gap:16px;">
+    <button class="header-icon-btn" style="display:none" id="menu-btn">
+      <span class="material-symbols-outlined">menu</span>
+    </button>
+    <span class="header-brand">TicketSync</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:16px;">
+    <div class="header-search">
+      <span class="material-symbols-outlined" style="font-size:18px;color:var(--on-surface-variant);opacity:0.6">search</span>
+      <input type="text" placeholder="Search tickets…" id="dashboard-search-input"/>
+    </div>
+    <a href="notifications.html" class="header-icon-btn" style="text-decoration:none;position:relative;">
+      <span class="material-symbols-outlined">notifications</span>
+      <span class="notif-dot"></span>
+    </a>
+    <a href="settings.html?tab=account" style="text-decoration:none;display:block;" title="My Account">
+      <div class="avatar" id="header-avatar" style="display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:white;background:var(--primary);">?</div>
+    </a>
+  </div>
+</header>
+
+<!-- Main Content -->
+<main class="layout-main">
+  <div class="page-content">
+
+    <!-- Page Header -->
+    <div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:40px;">
+      <div>
+        <h1 style="font-size:36px;font-weight:800;letter-spacing:-0.02em;color:var(--on-surface);margin-bottom:8px;">My Dashboard</h1>
+        <p style="font-size:15px;color:var(--on-surface-variant);max-width:520px;line-height:1.6;">
+          Track complaints, monitor progress, and stay updated on resolutions within the institutional workflow.
+        </p>
+      </div>
+      <a href="raise-complaint.html" class="btn btn-primary btn-lg" style="gap:8px;">
+        <span class="material-symbols-outlined" style="font-size:18px">add</span>
+        Raise Complaint
+      </a>
+    </div>
+
+    <!-- Overview Metrics -->
+    <section style="display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-bottom:40px;">
+      <div class="glass-card metric-card metric-amber">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+          <span class="metric-value" id="metric-open">0</span>
+          <div class="metric-icon-wrap"><span class="material-symbols-outlined">pending_actions</span></div>
+        </div>
+        <div class="metric-label">Open</div>
+        <p style="font-size:13px;color:var(--on-surface-variant);font-weight:500;">Awaiting review or assignment</p>
+      </div>
+      <div class="glass-card metric-card metric-blue">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+          <span class="metric-value" id="metric-progress">0</span>
+          <div class="metric-icon-wrap"><span class="material-symbols-outlined">sync</span></div>
+        </div>
+        <div class="metric-label">In Progress</div>
+        <p style="font-size:13px;color:var(--on-surface-variant);font-weight:500;">Currently being worked on</p>
+      </div>
+      <div class="glass-card metric-card metric-green">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+          <span class="metric-value" id="metric-resolved">0</span>
+          <div class="metric-icon-wrap"><span class="material-symbols-outlined">check_circle</span></div>
+        </div>
+        <div class="metric-label">Resolved</div>
+        <p style="font-size:13px;color:var(--on-surface-variant);font-weight:500;">Successfully completed</p>
+      </div>
+    </section>
+
+    <!-- My Tickets Section -->
+    <section style="margin-bottom:40px;">
+      <div class="section-header">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <h2 class="section-title">My Tickets</h2>
+          <span class="section-count">101 Total</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <button class="filter-btn">
+            <span class="material-symbols-outlined" style="font-size:16px">filter_list</span> Filter
+          </button>
+          <button class="filter-btn">
+            Sort <span class="material-symbols-outlined" style="font-size:16px">expand_more</span>
+          </button>
+          <a href="my-tickets.html" style="font-size:13px;font-weight:800;color:var(--primary);text-decoration:none;margin-left:8px;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">View All</a>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px;" id="ticket-list-container">
+        <p style="font-size:14px;color:var(--on-surface-variant);text-align:center;padding:24px;">Loading your tickets...</p>
+      </div>
+
+      <!-- Pagination Controls -->
+      <div id="dashboard-pagination" style="display:none;justify-content:center;align-items:center;gap:12px;margin-top:20px;">
+        <button id="dash-prev-btn" class="btn btn-secondary" style="gap:4px;padding:8px 16px;font-size:13px;" onclick="window._dashPrevPage()">
+          <span class="material-symbols-outlined" style="font-size:16px">chevron_left</span> Prev
+        </button>
+        <span id="dash-page-info" style="font-size:13px;font-weight:700;color:var(--on-surface-variant);min-width:100px;text-align:center;">Page 1 of 1</span>
+        <button id="dash-next-btn" class="btn btn-secondary" style="gap:4px;padding:8px 16px;font-size:13px;" onclick="window._dashNextPage()">
+          Next <span class="material-symbols-outlined" style="font-size:16px">chevron_right</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Insights Bento -->
+    <section style="display:grid;grid-template-columns:2fr 1fr;gap:24px;margin-bottom:80px;">
+      <!-- Resolution Trends -->
+      <div class="glass-card bento-cell">
+        <div class="resolve-blob"></div>
+        <h3 style="font-size:20px;font-weight:700;letter-spacing:-0.01em;margin-bottom:8px;">Resolution Trends</h3>
+        <p style="font-size:13px;color:var(--on-surface-variant);line-height:1.7;max-width:440px;margin-bottom:32px;">
+          Your tickets are being resolved 15% faster this semester compared to previous months. Great job maintaining clear communication with the support teams!
+        </p>
+        <div style="display:flex;align-items:center;gap:48px;">
+          <div>
+            <span style="font-size:36px;font-weight:900;color:var(--primary);" id="student-avg-res">N/A</span>
+            <p class="text-label-caps" style="color:var(--on-surface-variant);opacity:0.6;margin-top:4px;">Avg. Resolution</p>
+          </div>
+          <div style="width:1px;height:48px;background:rgba(0,0,0,0.08);"></div>
+          <div>
+            <span style="font-size:36px;font-weight:900;color:#059669;">98%</span>
+            <p class="text-label-caps" style="color:var(--on-surface-variant);opacity:0.6;margin-top:4px;">Satisfaction</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Need Support Card -->
+      <div class="bento-cell support-card" style="background:var(--primary);border-radius:24px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 12px 32px rgba(0,63,177,0.3);">
+        <div class="support-orb"></div>
+        <div style="position:relative;z-index:1;">
+          <h3 style="font-size:20px;font-weight:700;color:white;margin-bottom:12px;">Need Support?</h3>
+          <p style="font-size:13px;color:rgba(255,255,255,0.85);line-height:1.6;">Our 24/7 helpdesk is available for emergency utility issues or campus security concerns.</p>
+        </div>
+        <a href="raise-complaint.html" style="display:block;width:100%;padding:16px;background:white;color:var(--primary);font-size:14px;font-weight:800;text-align:center;border-radius:16px;text-decoration:none;margin-top:32px;position:relative;z-index:1;transition:all 0.2s ease;box-shadow:0 4px 12px rgba(0,0,0,0.12);" onmouseover="this.style.transform='scale(1.02)';this.style.boxShadow='0 8px 24px rgba(0,0,0,0.18)'" onmouseout="this.style.transform='scale(1)';this.style.boxShadow='0 4px 12px rgba(0,0,0,0.12)'">
+          Contact Support
+        </a>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<!-- Mobile Bottom Nav (shared) -->
+<script src="footer.js"></script>
+
+<script type="module" src="firebase-db.js"></script>
+<script type="module">
+  // Function to calculate and format time ago
+  function timeAgo(dateString) {
+    const seconds = Math.floor((new Date() - new Date(dateString)) / 1000);
+    let interval = Math.floor(seconds / 31536000);
+    if (interval >= 1) return interval + "y ago";
+    interval = Math.floor(seconds / 2592000);
+    if (interval >= 1) return interval + "mo ago";
+    interval = Math.floor(seconds / 86400);
+    if (interval >= 1) return interval + "d ago";
+    interval = Math.floor(seconds / 3600);
+    if (interval >= 1) return interval + "h ago";
+    interval = Math.floor(seconds / 60);
+    if (interval >= 1) return interval + "m ago";
+    return "just now";
+  }
+
+  // Icon and label mappings
+  const deptMap = {
+    "Hostel": { icon: "hotel", label: "Maintenance" },
+    "Mess": { icon: "restaurant", label: "Catering" },
+    "Wi-Fi & IT": { icon: "router", label: "Wi-Fi & IT" },
+    "Repair": { icon: "construction", label: "Maintenance" }
+  };
+
+  function getDeptInfo(category) {
+    return deptMap[category] || { icon: "confirmation_number", label: "General" };
+  }
+
+  // Set up Firebase Auth and Firestore ticket synchronization
+  // Logout handler
+  document.getElementById('logout-btn').addEventListener('click', async (e) => {
+    e.preventDefault();
+    await window.TicketSyncDB.signOut();
+    window.location.href = 'login.html';
+  });
+
+  window.TicketSyncDB.onAuthStateChanged((user) => {
+    if (!user) {
+      window.location.href = 'login.html';
+      return;
+    }
+
+    // Admins/Faculty belong on the admin portal
+    if (user.role === 'Admin' || user.role === 'Faculty') {
+      window.location.href = 'admin-dashboard.html';
+      return;
+    }
+
+    const isResolver = user.role === 'Resolver';
+
+    // Set user profile details in sidebar & header
+    const initials = user.name ? user.name.split(' ').map(n => n[0]).join('').substring(0,2).toUpperCase() : '?';
+    document.getElementById('header-avatar').textContent = initials;
+    document.querySelector('.sidebar-logo-title').textContent = user.name || 'Student';
+    document.querySelector('.sidebar-logo-sub').textContent = user.organization || 'TicketSync';
+    document.querySelector('.header-brand').textContent = `${user.organization || 'TicketSync'} Portal`;
+    if (isResolver) {
+      const sectionTitle = document.querySelector('.section-title');
+      if (sectionTitle) sectionTitle.textContent = 'Assigned to me';
+      const newTicketBtn = document.querySelector('.btn-new-ticket');
+      if (newTicketBtn) newTicketBtn.style.display = 'none';
+    }
+
+    // Listen to user's own or assigned tickets in real-time
+    window.TicketSyncDB.subscribeToTickets((tickets) => {
+      renderDashboard(tickets, isResolver);
+    }, user.uid, isResolver ? "Resolver" : "User");
+  });
+
+  // ─── Global state for search + pagination ───
+  let _dashAllTickets = [];
+  let _dashSearchQuery = '';
+  let _dashCurrentPage = 1;
+  const DASH_PAGE_SIZE = 5;
+  let _dashIsResolver = false;
+
+  // Search handler with debounce
+  const searchInput = document.getElementById('dashboard-search-input');
+  if (searchInput) {
+    let _searchTimer = null;
+    searchInput.addEventListener('input', (e) => {
+      clearTimeout(_searchTimer);
+      _searchTimer = setTimeout(() => {
+        _dashSearchQuery = e.target.value.trim().toLowerCase();
+        _dashCurrentPage = 1;
+        renderDashboard(_dashAllTickets, _dashIsResolver);
+      }, 250);
+    });
+  }
+
+  // Pagination handlers
+  window._dashPrevPage = function() {
+    if (_dashCurrentPage > 1) {
+      _dashCurrentPage--;
+      renderDashboard(_dashAllTickets, _dashIsResolver);
+    }
+  };
+  window._dashNextPage = function() {
+    _dashCurrentPage++;
+    renderDashboard(_dashAllTickets, _dashIsResolver);
+  };
+
+  function renderDashboard(tickets, isResolver = false) {
+    _dashAllTickets = tickets;
+    _dashIsResolver = isResolver;
+
+    const activeTickets = tickets.filter(t => t.status !== "Cancelled");
+
+    // 1. Update Metrics
+    const openCount = activeTickets.filter(t => t.status === "Open").length;
+    const progressCount = activeTickets.filter(t => t.status === "In Progress").length;
+    const resolvedCount = activeTickets.filter(t => t.status === "Resolved").length;
+
+    document.getElementById('metric-open').textContent = String(openCount).padStart(2, '0');
+    document.getElementById('metric-progress').textContent = String(progressCount).padStart(2, '0');
+    document.getElementById('metric-resolved').textContent = String(resolvedCount).padStart(2, '0');
+    
+    // Update dynamic average resolution
+    const resolvedTickets = activeTickets.filter(t => t.status === "Resolved");
+    let avgDaysText = "N/A";
+    if (resolvedTickets.length > 0) {
+      const totalMs = resolvedTickets.reduce((sum, t) => sum + (new Date(t.updatedAt) - new Date(t.createdAt)), 0);
+      const avgHours = totalMs / (resolvedTickets.length * 3600000);
+      if (avgHours < 24) {
+        avgDaysText = `${Math.round(avgHours)} <span style="font-size:20px;font-weight:600;">Hrs</span>`;
+      } else {
+        avgDaysText = `${(avgHours / 24).toFixed(1)} <span style="font-size:20px;font-weight:600;">Days</span>`;
+      }
+    }
+    const avgResEl = document.getElementById('student-avg-res');
+    if (avgResEl) avgResEl.innerHTML = avgDaysText;
+
+    // 2. Apply search filter
+    let filtered = activeTickets;
+    if (_dashSearchQuery) {
+      filtered = activeTickets.filter(t => {
+        const q = _dashSearchQuery;
+        return (t.title && t.title.toLowerCase().includes(q)) ||
+               (t.ticketId && t.ticketId.toLowerCase().includes(q)) ||
+               (t.category && t.category.toLowerCase().includes(q)) ||
+               (t.status && t.status.toLowerCase().includes(q));
+      });
+    }
+
+    // Update total count label
+    const countLabel = document.querySelector('.section-count');
+    if (countLabel) countLabel.textContent = `${filtered.length} Total`;
+
+    // 3. Render Ticket List with Pagination
+    const container = document.getElementById('ticket-list-container');
+    if (filtered.length === 0) {
+      container.innerHTML = `
+        <div class="glass-card" style="padding:40px; text-align:center; border-radius:20px;">
+          <span class="material-symbols-outlined" style="font-size:48px; color:var(--on-surface-variant); opacity:0.5; margin-bottom:12px;">inbox</span>
+          <p style="font-size:15px; font-weight:600; color:var(--on-surface);">${_dashSearchQuery ? 'No tickets match your search' : (isResolver ? 'No tickets assigned to you yet' : 'No complaints raised yet')}</p>
+          <p style="font-size:13px; color:var(--on-surface-variant); margin-top:4px; margin-bottom:20px;">${_dashSearchQuery ? 'Try a different search term.' : (isResolver ? 'Assigned tickets will appear here in real time.' : 'If you are facing any issues on campus, feel free to submit a ticket.')}</p>
+          ${!_dashSearchQuery && !isResolver ? '<a href="raise-complaint.html" class="btn btn-primary btn-sm" style="display:inline-flex; width:auto;">Raise Complaint</a>' : ''}
+        </div>
+      `;
+      // Hide pagination when no results
+      const pag = document.getElementById('dashboard-pagination');
+      if (pag) pag.style.display = 'none';
+      return;
+    }
+
+    // Pagination calculation
+    const totalPages = Math.ceil(filtered.length / DASH_PAGE_SIZE);
+    if (_dashCurrentPage > totalPages) _dashCurrentPage = totalPages;
+    if (_dashCurrentPage < 1) _dashCurrentPage = 1;
+    const startIdx = (_dashCurrentPage - 1) * DASH_PAGE_SIZE;
+    const pageTickets = filtered.slice(startIdx, startIdx + DASH_PAGE_SIZE);
+
+    container.innerHTML = pageTickets.map(ticket => {
+      const dept = getDeptInfo(ticket.category);
+      let borderClass = "border-accent-amber";
+      let badgeClass = "badge-open";
+      let slaColor = "#92400e";
+      let slaText = "";
+      let slaPercent = 100;
+
+      if (ticket.status === "In Progress") {
+        borderClass = "border-accent-blue";
+        badgeClass = "badge-progress";
+        slaColor = "#1e40af";
+      } else if (ticket.status === "Resolved") {
+        borderClass = "border-accent-green";
+        badgeClass = "badge-resolved";
+      }
+
+      if (ticket.status === "Resolved") {
+        slaText = "Completed";
+        slaPercent = 100;
+      } else {
+        const hoursLeft = Math.max(0, Math.round((new Date(ticket.deadline) - new Date()) / 3600000));
+        slaText = hoursLeft > 0 ? `${hoursLeft}h left` : "Breached";
+        slaPercent = Math.max(0, Math.min(100, (hoursLeft / ticket.etaHours) * 100));
+      }
+
+      return `
+        <a href="ticket-detail.html?id=${ticket.id}" style="text-decoration:none;display:block;" class="glass-card glass-card-interactive ticket-card ${borderClass}">
+          <div style="display:flex;gap:20px;align-items:center;flex:1;padding-left:12px;">
+            <div class="ticket-icon-wrap">
+              <span class="material-symbols-outlined" style="font-size:22px">${dept.icon}</span>
+            </div>
+            <div style="flex:1;">
+              <div style="display:flex;align-items:center;gap:12px;margin-bottom:4px;">
+                <span class="ticket-id">${ticket.ticketId}</span>
+                <span style="width:4px;height:4px;background:rgba(67,70,84,0.3);border-radius:50%;display:inline-block;"></span>
+                <span class="ticket-time"><span class="material-symbols-outlined" style="font-size:13px">schedule</span> ${timeAgo(ticket.createdAt)}</span>
+              </div>
+              <div class="ticket-title">${ticket.title}</div>
+              <div class="ticket-meta">
+                <span class="ticket-dept"><span class="material-symbols-outlined" style="font-size:14px">${dept.icon}</span> ${dept.label}</span>
+                <span class="badge ${badgeClass}">${ticket.status}</span>
+              </div>
+            </div>
+          </div>
+          <div class="ticket-sla-section">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <span class="ticket-sla-label" style="color:${slaColor};">SLA Status</span>
+              <span class="ticket-sla-time" style="color:${slaColor};">${slaText}</span>
+            </div>
+            <div class="sla-bar"><div class="sla-fill" style="width:${slaPercent}%; background:${slaColor};"></div></div>
+            ${ticket.status !== 'Resolved' && ticket.status !== 'Cancelled' ? `
+              <button class="btn-cancel-ticket" onclick="event.preventDefault();event.stopPropagation();window._cancelTicket('${ticket.id}','${ticket.ticketId}')" style="margin-top:10px;">
+                <span class="material-symbols-outlined" style="font-size:14px">cancel</span> Cancel
+              </button>
+            ` : ''}
+          </div>
+        </a>
+      `;
+    }).join('');
+
+    // Re-bind click handlers for card scaling animation
+    document.querySelectorAll('.glass-card-interactive').forEach(card => {
+      card.addEventListener('mousedown', () => card.style.transform = 'scale(0.985)');
+      card.addEventListener('mouseup',   () => card.style.transform = 'translateY(-2px)');
+      card.addEventListener('mouseleave',() => card.style.transform = '');
+    });
+
+    // 4. Update pagination controls
+    const pag = document.getElementById('dashboard-pagination');
+    if (pag) {
+      if (totalPages > 1) {
+        pag.style.display = 'flex';
+        document.getElementById('dash-page-info').textContent = `Page ${_dashCurrentPage} of ${totalPages}`;
+        document.getElementById('dash-prev-btn').disabled = _dashCurrentPage <= 1;
+        document.getElementById('dash-next-btn').disabled = _dashCurrentPage >= totalPages;
+        document.getElementById('dash-prev-btn').style.opacity = _dashCurrentPage <= 1 ? '0.5' : '1';
+        document.getElementById('dash-next-btn').style.opacity = _dashCurrentPage >= totalPages ? '0.5' : '1';
+      } else {
+        pag.style.display = 'none';
+      }
+    }
+  }
+
+  window._cancelTicket = function(docId, ticketId) {
+    const existingOverlay = document.getElementById('cancel-modal-overlay');
+    if (existingOverlay) existingOverlay.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'cancel-modal-overlay';
+    overlay.className = 'cancel-modal-overlay';
+    overlay.innerHTML = `
+      <div class="cancel-modal">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+          <div style="width:40px;height:40px;border-radius:50%;background:rgba(186,26,26,0.1);display:flex;align-items:center;justify-content:center;color:#ba1a1a;">
+            <span class="material-symbols-outlined" style="font-size:22px">warning</span>
+          </div>
+          <div>
+            <h3 style="font-size:18px;font-weight:800;margin:0;">Cancel Ticket</h3>
+            <p style="font-size:12px;color:var(--on-surface-variant);margin:2px 0 0 0;">${ticketId || 'Selected ticket'}</p>
+          </div>
+        </div>
+        <p style="font-size:14px;color:var(--on-surface-variant);line-height:1.5;margin-bottom:24px;">
+          Are you sure you want to cancel this ticket? This action will remove the complaint from the active workflow.
+        </p>
+        <div style="display:flex;gap:12px;justify-content:flex-end;">
+          <button id="cancel-dismiss-btn" class="btn btn-secondary" style="padding:8px 20px;font-size:13px;">Keep Ticket</button>
+          <button id="cancel-confirm-btn" class="btn btn-danger" style="padding:8px 20px;font-size:13px;background:#ba1a1a;color:white;border:none;border-radius:999px;font-weight:700;cursor:pointer;">Confirm Cancel</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    document.getElementById('cancel-dismiss-btn').onclick = () => overlay.remove();
+    overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+
+    document.getElementById('cancel-confirm-btn').onclick = async () => {
+      const confirmBtn = document.getElementById('cancel-confirm-btn');
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = 'Cancelling...';
+      try {
+        if (window.TicketSyncDB && window.TicketSyncDB.cancelTicket) {
+          await window.TicketSyncDB.cancelTicket(docId, ticketId);
+        } else if (window.TicketSyncDB && window.TicketSyncDB.withdrawTicket) {
+          await window.TicketSyncDB.withdrawTicket(docId, ticketId);
+        }
+        _dashAllTickets = _dashAllTickets.filter(t => t.id !== docId && t.ticketId !== ticketId);
+        renderDashboard(_dashAllTickets, _dashIsResolver);
+        overlay.remove();
+        
+        let toast = document.getElementById('coming-soon-toast');
+        if (!toast) {
+          toast = document.createElement('div');
+          toast.id = 'coming-soon-toast';
+          toast.style.cssText = 'position:fixed;bottom:32px;left:50%;transform:translateX(-50%) translateY(80px);background:rgba(30,32,48,0.92);backdrop-filter:blur(12px);color:white;padding:12px 24px;border-radius:999px;font-size:14px;font-weight:600;z-index:9999;display:flex;align-items:center;gap:8px;box-shadow:0 8px 32px rgba(0,0,0,0.2);transition:transform 0.35s cubic-bezier(0.34,1.56,0.64,1),opacity 0.3s;opacity:0;pointer-events:none;';
+          document.body.appendChild(toast);
+        }
+        toast.innerHTML = `<span class="material-symbols-outlined" style="font-size:18px;color:#34d399">check_circle</span> Ticket ${ticketId} cancelled successfully`;
+        toast.style.transform = 'translateX(-50%) translateY(0)';
+        toast.style.opacity = '1';
+        setTimeout(() => {
+          toast.style.transform = 'translateX(-50%) translateY(80px)';
+          toast.style.opacity = '0';
+        }, 2800);
+      } catch (err) {
+        alert('Failed to cancel ticket: ' + (err.message || err));
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = 'Confirm Cancel';
+      }
+    };
+  };
+  window._withdrawTicket = window._cancelTicket;
+  // Coming Soon toast
+  window.showComingSoon = function(label) {
+    let toast = document.getElementById('coming-soon-toast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'coming-soon-toast';
+      toast.style.cssText = 'position:fixed;bottom:32px;left:50%;transform:translateX(-50%) translateY(80px);background:rgba(30,32,48,0.92);backdrop-filter:blur(12px);color:white;padding:12px 24px;border-radius:999px;font-size:14px;font-weight:600;z-index:9999;display:flex;align-items:center;gap:8px;box-shadow:0 8px 32px rgba(0,0,0,0.2);transition:transform 0.35s cubic-bezier(0.34,1.56,0.64,1),opacity 0.3s;opacity:0;pointer-events:none;';
+      document.body.appendChild(toast);
+    }
+    toast.innerHTML = `<span class="material-symbols-outlined" style="font-size:18px;color:#a5b4fc">construction</span> ${label} — Coming Soon!`;
+    toast.style.transform = 'translateX(-50%) translateY(0)';
+    toast.style.opacity = '1';
+    clearTimeout(toast._hideTimer);
+    toast._hideTimer = setTimeout(() => {
+      toast.style.transform = 'translateX(-50%) translateY(80px)';
+      toast.style.opacity = '0';
+    }, 2800);
+  };
+</script>
+<script src="global.js"></script>
+<script src="chatbot.js"></script></body>
+</html>

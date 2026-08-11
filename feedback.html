@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg"/>
+  <title>Feedback | TicketSync</title>
+  <meta name="description" content="Rate your experience and earn XP rewards for your valuable feedback on TicketSync."/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="global.css"/>
+  <!-- Dark Mode Init (Prevent FOUC) -->
+  <script>
+    (function() {
+      try {
+        var theme = localStorage.getItem('theme');
+        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (theme === 'dark' || (!theme && prefersDark)) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    /* ── Star Rating ── */
+    .star-group { display: flex; gap: 8px; justify-content: center; }
+    .star-btn {
+      background: none; border: none; cursor: pointer; font-size: 48px;
+      color: var(--outline-variant); transition: color 0.15s, transform 0.15s;
+      padding: 4px; line-height: 1; user-select: none;
+    }
+    .star-btn:hover { color: #f59e0b; transform: scale(1.2); }
+    .star-btn.active { color: #f59e0b; transform: scale(1.12); filter: drop-shadow(0 0 10px rgba(245,158,11,0.45)); }
+
+    /* ── Aspect Mini Stars ── */
+    .aspect-stars { display: flex; gap: 4px; }
+    .aspect-star {
+      background: none; border: none; cursor: pointer; font-size: 22px;
+      color: var(--outline-variant); transition: color 0.12s, transform 0.12s;
+      padding: 2px; user-select: none;
+    }
+    .aspect-star:hover { color: #f59e0b; transform: scale(1.1); }
+    .aspect-star.active { color: #f59e0b; }
+
+    /* ── XP Badge ── */
+    .xp-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 14px;
+      background: linear-gradient(135deg, rgba(245,158,11,0.12), rgba(245,158,11,0.06));
+      border: 1px solid rgba(245,158,11,0.3);
+      border-radius: 999px; font-size: 14px; font-weight: 800;
+      color: #b45309; white-space: nowrap;
+      transition: all 0.3s;
+    }
+    .dark .xp-badge { color: #fcd34d; border-color: rgba(245,158,11,0.4); }
+
+    /* ── Reward Item ── */
+    .reward-item {
+      display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+      border-radius: 12px; background: rgba(255,255,255,0.3);
+      border: 1px solid rgba(255,255,255,0.5); backdrop-filter: blur(4px);
+      font-size: 13px; font-weight: 600; opacity: 0.45;
+      transition: opacity 0.35s, background 0.35s, border-color 0.35s, transform 0.2s;
+    }
+    .reward-item.earned {
+      opacity: 1; background: rgba(245,158,11,0.08);
+      border-color: rgba(245,158,11,0.3);
+      transform: scale(1.01);
+    }
+    .reward-item .reward-icon {
+      width: 32px; height: 32px; display: flex; align-items: center;
+      justify-content: center; border-radius: 8px;
+      background: rgba(245,158,11,0.1); color: #b45309; flex-shrink: 0;
+    }
+    .dark .reward-item .reward-icon { color: #fcd34d; }
+
+    /* ── Level Bar ── */
+    .level-bar { height: 8px; border-radius: 4px; background: rgba(0,0,0,0.08); overflow: hidden; }
+    .level-fill {
+      height: 100%; border-radius: 4px;
+      background: linear-gradient(90deg, #003fb1, #1a56db, #60a5fa);
+      transition: width 1.2s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    /* ── Reward Overlay ── */
+    @keyframes reward-pop-in {
+      0%   { transform: scale(0.55) rotate(-8deg); opacity: 0; }
+      65%  { transform: scale(1.06) rotate(2deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0); opacity: 1; }
+    }
+    @keyframes xp-count-anim {
+      0%   { transform: scale(0.5); opacity: 0; }
+      70%  { transform: scale(1.1); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .reward-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+      backdrop-filter: blur(10px); z-index: 1000;
+      display: none; align-items: center; justify-content: center;
+    }
+    .reward-overlay.active { display: flex; }
+    .reward-popup {
+      background: var(--glass-card-bg); backdrop-filter: var(--glass-blur);
+      border: 1px solid var(--glass-border); border-radius: 32px;
+      padding: 48px 40px; text-align: center; max-width: 420px; width: 90%;
+      animation: reward-pop-in 0.55s cubic-bezier(0.34,1.56,0.64,1) both;
+      box-shadow: 0 32px 80px rgba(0,0,0,0.25);
+    }
+    .xp-counter {
+      font-size: 60px; font-weight: 800; letter-spacing: -0.04em; color: #f59e0b;
+      animation: xp-count-anim 0.5s cubic-bezier(0.34,1.56,0.64,1) 0.3s both;
+      display: block;
+    }
+
+    /* ── Badge Grid ── */
+    .badge-card {
+      text-align: center; padding: 14px 8px; border-radius: 14px;
+      background: rgba(255,255,255,0.3); border: 1px solid rgba(255,255,255,0.5);
+      transition: opacity 0.4s, transform 0.3s, border-color 0.4s, background 0.4s;
+    }
+    .badge-card.unlocked {
+      background: rgba(245,158,11,0.08); border-color: rgba(245,158,11,0.3);
+      transform: scale(1.03);
+    }
+
+    /* ── Submit btn ── */
+    #submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    #submit-btn:not(:disabled):hover { transform: translateY(-2px); }
+  </style>
+</head>
+<body>
+
+<!-- Mesh Background -->
+<div class="bg-mesh">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+</div>
+
+<!-- Confetti Canvas -->
+<canvas id="confetti-canvas" style="position:fixed;inset:0;pointer-events:none;z-index:999;opacity:0;transition:opacity 0.4s;"></canvas>
+
+<!-- ── Reward Overlay ── -->
+<div class="reward-overlay" id="reward-overlay">
+  <div class="reward-popup">
+    <div style="font-size:64px;margin-bottom:12px;line-height:1;" id="reward-main-emoji">🎉</div>
+    <h2 style="font-size:26px;font-weight:800;letter-spacing:-0.02em;color:var(--on-surface);margin-bottom:6px;">Feedback Submitted!</h2>
+    <p style="font-size:14px;color:var(--on-surface-variant);margin-bottom:24px;line-height:1.6;">Your voice shapes a better campus experience for everyone.</p>
+
+    <!-- XP earned -->
+    <div style="display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:18px;">
+      <span class="xp-counter" id="reward-xp-display">+0</span>
+      <div style="text-align:left;">
+        <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--on-surface-variant);">XP Earned</div>
+        <div style="font-size:13px;font-weight:700;color:var(--on-surface);margin-top:2px;" id="reward-level-label">Level 1 · Newcomer</div>
+      </div>
+    </div>
+
+    <!-- Badges earned -->
+    <div id="reward-badges" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:18px;min-height:0;"></div>
+
+    <!-- Level progress -->
+    <div style="margin-bottom:24px;">
+      <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;color:var(--on-surface-variant);margin-bottom:6px;">
+        <span id="reward-xp-label">0 XP</span>
+        <span id="reward-xp-next-label">to next level</span>
+      </div>
+      <div class="level-bar">
+        <div class="level-fill" id="reward-level-bar" style="width:0%;"></div>
+      </div>
+    </div>
+
+    <a href="dashboard.html" class="btn btn-primary btn-full" style="justify-content:center;gap:8px;border-radius:12px;">
+      <span class="material-symbols-outlined" style="font-size:18px">dashboard</span>
+      Back to Dashboard
+    </a>
+    <p style="font-size:11px;color:var(--on-surface-variant);margin-top:12px;opacity:0.65;">Redirecting in <span id="redirect-countdown">5</span>s…</p>
+  </div>
+</div>
+
+<!-- ── Sidebar ── -->
+<aside class="layout-sidebar glass-sidebar" id="app-sidebar">
+  <div class="sidebar-logo">
+    <div class="sidebar-logo-icon"><span class="material-symbols-outlined" style="font-variation-settings:'FILL' 1">confirmation_number</span></div>
+    <div>
+      <div class="sidebar-logo-title">Student Portal</div>
+      <div class="sidebar-logo-sub">TicketSync Official</div>
+    </div>
+  </div>
+  <a href="raise-complaint.html" class="btn-new-ticket"><span class="material-symbols-outlined" style="font-size:18px">add_circle</span> New Ticket</a>
+  <nav class="sidebar-nav">
+    <a href="dashboard.html" class="nav-item"><span class="material-symbols-outlined">dashboard</span>Dashboard</a>
+    <a href="my-tickets.html" class="nav-item active"><span class="material-symbols-outlined">confirmation_number</span>My Tickets</a>
+    <a href="raise-complaint.html" class="nav-item"><span class="material-symbols-outlined">add_circle</span>Raise Complaint</a>
+    <a href="notifications.html" class="nav-item"><span class="material-symbols-outlined">notifications</span>Notifications</a>
+    <a href="settings.html" class="nav-item"><span class="material-symbols-outlined">settings</span>Settings</a>
+  </nav>
+  <div class="sidebar-footer">
+    <a href="#" class="nav-item" id="logout-btn"><span class="material-symbols-outlined">logout</span>Logout</a>
+    <a href="#" class="nav-item"><span class="material-symbols-outlined">contact_support</span>Help</a>
+  </div>
+</aside>
+
+<!-- ── Header ── -->
+<header class="layout-header glass-header">
+  <div style="display:flex;align-items:center;gap:16px;">
+    <span class="header-brand">Share Feedback</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <a href="my-tickets.html" class="btn btn-secondary btn-sm" style="gap:6px;">
+      <span class="material-symbols-outlined" style="font-size:16px">arrow_back</span> My Tickets
+    </a>
+    <a href="notifications.html" class="header-icon-btn" style="text-decoration:none;position:relative;"><span class="material-symbols-outlined">notifications</span><span class="notif-dot"></span></a>
+    <a href="settings.html?tab=account" style="text-decoration:none;display:block;" title="My Account">
+      <div class="avatar" id="header-avatar" style="display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:white;background:var(--primary);">?</div>
+    </a>
+  </div>
+</header>
+
+<!-- ── Main ── -->
+<main class="layout-main">
+  <div class="page-content" style="max-width:940px;">
+
+    <!-- Breadcrumb -->
+    <nav style="display:flex;align-items:center;gap:8px;margin-bottom:24px;font-size:13px;color:var(--on-surface-variant);">
+      <a href="dashboard.html" style="text-decoration:none;color:var(--on-surface-variant);font-weight:600;transition:color 0.2s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--on-surface-variant)'">Dashboard</a>
+      <span class="material-symbols-outlined" style="font-size:14px">chevron_right</span>
+      <a href="my-tickets.html" style="text-decoration:none;color:var(--on-surface-variant);font-weight:600;transition:color 0.2s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--on-surface-variant)'">My Tickets</a>
+      <span class="material-symbols-outlined" style="font-size:14px">chevron_right</span>
+      <span style="color:var(--on-surface-variant);font-weight:600;" id="breadcrumb-ticket-ref">Ticket</span>
+      <span class="material-symbols-outlined" style="font-size:14px">chevron_right</span>
+      <span style="color:var(--primary);font-weight:700;">Feedback</span>
+    </nav>
+
+    <!-- Context Banner -->
+    <div class="glass-card" id="context-banner" style="border-radius:20px;padding:20px;margin-bottom:24px;display:flex;align-items:center;gap:16px;border-left:4px solid #10b981;">
+      <div id="context-icon-wrap" style="width:48px;height:48px;background:rgba(16,185,129,0.12);border-radius:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <span class="material-symbols-outlined" id="context-icon" style="color:#059669;font-size:24px;font-variation-settings:'FILL' 1">check_circle</span>
+      </div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:4px;" id="context-label" style="color:#059669;">Ticket Resolved</div>
+        <div style="font-size:16px;font-weight:700;color:var(--on-surface);" id="context-ticket-id">—</div>
+        <div style="font-size:13px;color:var(--on-surface-variant);" id="context-category">—</div>
+      </div>
+      <div class="xp-badge" id="live-xp-badge">
+        <span class="material-symbols-outlined" style="font-size:15px;font-variation-settings:'FILL' 1">auto_awesome</span>
+        <span id="live-xp">+50 XP</span>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 300px;gap:24px;align-items:start;">
+
+      <!-- ══ LEFT: Form ══ -->
+      <div style="display:flex;flex-direction:column;gap:20px;">
+
+        <!-- Overall Rating -->
+        <div class="glass-card" style="border-radius:24px;padding:32px;text-align:center;">
+          <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:6px;">
+            <span class="material-symbols-outlined" style="color:#f59e0b;font-size:20px;font-variation-settings:'FILL' 1">star</span>
+            <h2 style="font-size:18px;font-weight:700;">Overall Rating</h2>
+          </div>
+          <p style="font-size:13px;color:var(--on-surface-variant);margin-bottom:24px;">How satisfied are you with the overall experience?</p>
+          <div class="star-group" id="overall-stars">
+            <button class="star-btn" data-val="1" title="Poor" id="star-1">★</button>
+            <button class="star-btn" data-val="2" title="Fair" id="star-2">★</button>
+            <button class="star-btn" data-val="3" title="Good" id="star-3">★</button>
+            <button class="star-btn" data-val="4" title="Great" id="star-4">★</button>
+            <button class="star-btn" data-val="5" title="Excellent" id="star-5">★</button>
+          </div>
+          <p style="font-size:14px;font-weight:600;color:var(--on-surface-variant);margin-top:18px;min-height:22px;transition:all 0.25s;" id="rating-label">Tap a star to rate</p>
+        </div>
+
+        <!-- Aspect Ratings -->
+        <div class="glass-card" style="border-radius:24px;padding:28px;">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;">
+            <span class="material-symbols-outlined" style="color:var(--primary);font-size:20px">tune</span>
+            <h2 style="font-size:18px;font-weight:700;">Rate Each Aspect</h2>
+            <span style="margin-left:auto;font-size:11px;background:rgba(0,63,177,0.08);color:var(--primary);padding:3px 12px;border-radius:999px;font-weight:800;">+15 XP</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:20px;">
+
+            <!-- Speed -->
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div style="width:38px;height:38px;background:rgba(245,158,11,0.1);border-radius:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                  <span class="material-symbols-outlined" style="font-size:18px;color:#b45309">speed</span>
+                </div>
+                <div>
+                  <p style="font-size:13px;font-weight:700;">Resolution Speed</p>
+                  <p style="font-size:11px;color:var(--on-surface-variant);">How quickly was it resolved?</p>
+                </div>
+              </div>
+              <div class="aspect-stars" id="aspect-speed">
+                <button class="aspect-star" id="as-speed-1">★</button>
+                <button class="aspect-star" id="as-speed-2">★</button>
+                <button class="aspect-star" id="as-speed-3">★</button>
+                <button class="aspect-star" id="as-speed-4">★</button>
+                <button class="aspect-star" id="as-speed-5">★</button>
+              </div>
+            </div>
+
+            <!-- Helpfulness -->
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div style="width:38px;height:38px;background:rgba(0,63,177,0.08);border-radius:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                  <span class="material-symbols-outlined" style="font-size:18px;color:var(--primary)">support_agent</span>
+                </div>
+                <div>
+                  <p style="font-size:13px;font-weight:700;">Staff Helpfulness</p>
+                  <p style="font-size:11px;color:var(--on-surface-variant);">Was the assigned staff helpful?</p>
+                </div>
+              </div>
+              <div class="aspect-stars" id="aspect-helpfulness">
+                <button class="aspect-star" id="as-help-1">★</button>
+                <button class="aspect-star" id="as-help-2">★</button>
+                <button class="aspect-star" id="as-help-3">★</button>
+                <button class="aspect-star" id="as-help-4">★</button>
+                <button class="aspect-star" id="as-help-5">★</button>
+              </div>
+            </div>
+
+            <!-- Communication -->
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div style="width:38px;height:38px;background:rgba(16,185,129,0.1);border-radius:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                  <span class="material-symbols-outlined" style="font-size:18px;color:#059669">forum</span>
+                </div>
+                <div>
+                  <p style="font-size:13px;font-weight:700;">Communication</p>
+                  <p style="font-size:11px;color:var(--on-surface-variant);">Were you kept informed?</p>
+                </div>
+              </div>
+              <div class="aspect-stars" id="aspect-communication">
+                <button class="aspect-star" id="as-comm-1">★</button>
+                <button class="aspect-star" id="as-comm-2">★</button>
+                <button class="aspect-star" id="as-comm-3">★</button>
+                <button class="aspect-star" id="as-comm-4">★</button>
+                <button class="aspect-star" id="as-comm-5">★</button>
+              </div>
+            </div>
+
+            <!-- Portal -->
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div style="width:38px;height:38px;background:rgba(88,95,108,0.08);border-radius:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                  <span class="material-symbols-outlined" style="font-size:18px;color:var(--secondary)">devices</span>
+                </div>
+                <div>
+                  <p style="font-size:13px;font-weight:700;">Portal Usability</p>
+                  <p style="font-size:11px;color:var(--on-surface-variant);">How easy was the portal to use?</p>
+                </div>
+              </div>
+              <div class="aspect-stars" id="aspect-portal">
+                <button class="aspect-star" id="as-portal-1">★</button>
+                <button class="aspect-star" id="as-portal-2">★</button>
+                <button class="aspect-star" id="as-portal-3">★</button>
+                <button class="aspect-star" id="as-portal-4">★</button>
+                <button class="aspect-star" id="as-portal-5">★</button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Comment -->
+        <div class="glass-card" style="border-radius:24px;padding:28px;">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+            <span class="material-symbols-outlined" style="color:var(--primary);font-size:20px">edit_note</span>
+            <h2 style="font-size:18px;font-weight:700;">Your Comments</h2>
+            <span style="margin-left:auto;font-size:11px;background:rgba(16,185,129,0.1);color:#059669;padding:3px 12px;border-radius:999px;font-weight:800;">+25 XP bonus</span>
+          </div>
+          <p style="font-size:13px;color:var(--on-surface-variant);margin-bottom:16px;">Write 50+ characters to earn bonus XP — optional but impactful</p>
+          <div style="position:relative;">
+            <textarea class="form-input form-textarea" id="feedback-comment" rows="4" maxlength="500"
+              placeholder="What went well? What could be improved? Your feedback directly shapes how we serve students…"
+              style="padding-bottom:40px;resize:vertical;"></textarea>
+            <div style="position:absolute;bottom:12px;right:14px;">
+              <span style="font-size:11px;color:var(--on-surface-variant);font-weight:600;" id="comment-char-count">0 / 500</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Submit -->
+        <button class="btn btn-primary btn-full btn-lg" id="submit-btn"
+          style="justify-content:center;gap:10px;border-radius:16px;font-size:16px;padding:18px;transition:all 0.3s;" disabled>
+          <span class="material-symbols-outlined" style="font-size:20px">send</span>
+          Submit Feedback &amp; Earn <span id="submit-xp-label">+50 XP</span>
+        </button>
+        <p style="text-align:center;font-size:12px;color:var(--on-surface-variant);opacity:0.6;margin-top:-8px;">
+          Rate at least 1 star to submit · XP is awarded instantly
+        </p>
+      </div>
+
+      <!-- ══ RIGHT: Rewards Panel ══ -->
+      <div style="display:flex;flex-direction:column;gap:16px;position:sticky;top:88px;">
+
+        <!-- Rewards Preview -->
+        <div class="glass-card" style="border-radius:20px;padding:20px;">
+          <h4 style="font-size:15px;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:8px;">
+            <span class="material-symbols-outlined" style="font-size:18px;color:#f59e0b;font-variation-settings:'FILL' 1">military_tech</span>
+            Rewards Preview
+          </h4>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div class="reward-item earned" id="reward-base">
+              <div class="reward-icon"><span class="material-symbols-outlined" style="font-size:15px;font-variation-settings:'FILL' 1">star</span></div>
+              <div style="flex:1;">
+                <div style="font-size:12px;font-weight:700;">Base Feedback XP</div>
+                <div style="font-size:10px;color:var(--on-surface-variant);">For submitting feedback</div>
+              </div>
+              <span style="font-size:13px;font-weight:800;color:#b45309;">+50</span>
+            </div>
+            <div class="reward-item" id="reward-aspects">
+              <div class="reward-icon"><span class="material-symbols-outlined" style="font-size:15px">tune</span></div>
+              <div style="flex:1;">
+                <div style="font-size:12px;font-weight:700;">All Aspects Rated</div>
+                <div style="font-size:10px;color:var(--on-surface-variant);">Rate all 4 areas</div>
+              </div>
+              <span style="font-size:13px;font-weight:800;color:#b45309;">+15</span>
+            </div>
+            <div class="reward-item" id="reward-comment">
+              <div class="reward-icon"><span class="material-symbols-outlined" style="font-size:15px">edit_note</span></div>
+              <div style="flex:1;">
+                <div style="font-size:12px;font-weight:700;">Detailed Comment</div>
+                <div style="font-size:10px;color:var(--on-surface-variant);">Write 50+ characters</div>
+              </div>
+              <span style="font-size:13px;font-weight:800;color:#b45309;">+25</span>
+            </div>
+            <div class="reward-item" id="reward-5star">
+              <div class="reward-icon"><span class="material-symbols-outlined" style="font-size:15px;font-variation-settings:'FILL' 1">star</span></div>
+              <div style="flex:1;">
+                <div style="font-size:12px;font-weight:700;">5-Star Rating</div>
+                <div style="font-size:10px;color:var(--on-surface-variant);">Give a perfect score</div>
+              </div>
+              <span style="font-size:13px;font-weight:800;color:#b45309;">+10</span>
+            </div>
+            <div class="reward-item" id="reward-first" style="display:none;">
+              <div class="reward-icon"><span class="material-symbols-outlined" style="font-size:15px;font-variation-settings:'FILL' 1">emoji_events</span></div>
+              <div style="flex:1;">
+                <div style="font-size:12px;font-weight:700;">First Feedback!</div>
+                <div style="font-size:10px;color:var(--on-surface-variant);">Welcome to the community</div>
+              </div>
+              <span style="font-size:13px;font-weight:800;color:#b45309;">+100</span>
+            </div>
+          </div>
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(0,0,0,0.06);">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:12px;font-weight:700;color:var(--on-surface-variant);">Total XP</span>
+              <div class="xp-badge">
+                <span class="material-symbols-outlined" style="font-size:13px;font-variation-settings:'FILL' 1">auto_awesome</span>
+                <span id="total-xp-count">50 XP</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Level Progress -->
+        <div class="glass-card" style="border-radius:20px;padding:20px;">
+          <h4 style="font-size:15px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px;">
+            <span class="material-symbols-outlined" style="font-size:18px;color:var(--primary)">trending_up</span>
+            Your Progress
+          </h4>
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+            <div style="width:48px;height:48px;background:rgba(0,63,177,0.08);border:2px solid rgba(0,63,177,0.15);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;" id="level-icon">🎓</div>
+            <div>
+              <div style="font-size:15px;font-weight:800;" id="level-title">Newcomer</div>
+              <div style="font-size:11px;color:var(--on-surface-variant);font-weight:600;" id="level-subtitle">Level 1</div>
+            </div>
+          </div>
+          <div class="level-bar" style="margin-bottom:8px;">
+            <div class="level-fill" id="level-progress-bar" style="width:0%;"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--on-surface-variant);font-weight:600;">
+            <span id="current-xp-label">0 XP</span>
+            <span id="next-level-label">100 XP to Level 2</span>
+          </div>
+        </div>
+
+        <!-- Badges -->
+        <div class="glass-card" style="border-radius:20px;padding:20px;">
+          <h4 style="font-size:15px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px;">
+            <span class="material-symbols-outlined" style="font-size:18px;color:var(--primary)">workspace_premium</span>
+            Badges
+          </h4>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="badge-card" id="badge-first-voice" style="opacity:0.35;">
+              <div style="font-size:24px;">🎤</div>
+              <div style="font-size:10px;font-weight:700;margin-top:6px;color:var(--on-surface-variant);">First Voice</div>
+              <div style="font-size:9px;color:var(--on-surface-variant);opacity:0.7;margin-top:2px;">1 feedback</div>
+            </div>
+            <div class="badge-card" id="badge-active" style="opacity:0.35;">
+              <div style="font-size:24px;">⭐</div>
+              <div style="font-size:10px;font-weight:700;margin-top:6px;color:var(--on-surface-variant);">Active Citizen</div>
+              <div style="font-size:9px;color:var(--on-surface-variant);opacity:0.7;margin-top:2px;">3 feedbacks</div>
+            </div>
+            <div class="badge-card" id="badge-champ" style="opacity:0.35;">
+              <div style="font-size:24px;">🏆</div>
+              <div style="font-size:10px;font-weight:700;margin-top:6px;color:var(--on-surface-variant);">Community Champ</div>
+              <div style="font-size:9px;color:var(--on-surface-variant);opacity:0.7;margin-top:2px;">5 feedbacks</div>
+            </div>
+            <div class="badge-card" id="badge-legend" style="opacity:0.35;">
+              <div style="font-size:24px;">👑</div>
+              <div style="font-size:10px;font-weight:700;margin-top:6px;color:var(--on-surface-variant);">Legend</div>
+              <div style="font-size:9px;color:var(--on-surface-variant);opacity:0.7;margin-top:2px;">10 feedbacks</div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- end right -->
+    </div><!-- end grid -->
+  </div><!-- end page-content -->
+</main>
+
+<script type="module" src="firebase-db.js"></script>
+<script type="module">
+  // ── URL Params ──
+  const params       = new URLSearchParams(window.location.search);
+  const ticketDocId  = params.get('ticketId') || '';
+  const ticketRef    = params.get('ticketRef') || 'Ticket';
+  const category     = params.get('category')  || 'General';
+  const feedbackType = params.get('from')       || 'post-resolution';
+
+  // ── State ──
+  let overallRating  = 0;
+  let aspectRatings  = { speed: 0, helpfulness: 0, communication: 0, portal: 0 };
+  let currentUser    = null;
+  let userPoints     = 0;
+  let feedbackCount  = 0;
+  let isFirstFeedback = false;
+
+  const ratingLabels = ['', 'Poor — Needs a lot of improvement 😕', 'Fair — Could be better 😐', 'Good — Satisfied with this 🙂', 'Great — Really pleased 😄', 'Excellent — Outstanding! 🤩'];
+
+  const levels = [
+    { min: 0,    max: 99,   title: 'Newcomer',     icon: '🎓', level: 1 },
+    { min: 100,  max: 299,  title: 'Voice',         icon: '🎤', level: 2 },
+    { min: 300,  max: 599,  title: 'Contributor',   icon: '⭐', level: 3 },
+    { min: 600,  max: 999,  title: 'Champion',      icon: '🏆', level: 4 },
+    { min: 1000, max: Infinity, title: 'Legend',    icon: '👑', level: 5 }
+  ];
+
+  function getLevel(pts) {
+    return levels.find(l => pts >= l.min && pts <= l.max) || levels[0];
+  }
+
+  // ── Init UI ──
+  document.getElementById('breadcrumb-ticket-ref').textContent = ticketRef;
+  document.getElementById('context-ticket-id').textContent     = ticketRef;
+  document.getElementById('context-category').textContent      = category;
+
+  if (feedbackType === 'post-submit') {
+    const label = document.getElementById('context-label');
+    label.textContent = 'Complaint Submitted';
+    label.style.color = 'var(--primary)';
+    document.getElementById('context-banner').style.borderLeftColor = 'var(--primary)';
+    document.getElementById('context-icon').textContent = 'confirmation_number';
+    document.getElementById('context-icon').style.color = 'var(--primary)';
+    document.getElementById('context-icon-wrap').style.background = 'rgba(0,63,177,0.08)';
+  } else {
+    document.getElementById('context-label').style.color = '#059669';
+  }
+
+  // ── Auth ──
+  function waitForDB(cb, n) {
+    n = n || 0;
+    if (window.TicketSyncDB) { cb(); return; }
+    if (n > 50) return;
+    setTimeout(() => waitForDB(cb, n + 1), 100);
+  }
+
+  waitForDB(async () => {
+    window.TicketSyncDB.onAuthStateChanged(async (user) => {
+      if (!user) { window.location.href = 'login.html'; return; }
+      currentUser = user;
+
+      const initials = user.name ? user.name.split(' ').map(n => n[0]).join('').substring(0,2).toUpperCase() : '?';
+      document.getElementById('header-avatar').textContent = initials;
+      updateSidebar(user);
+
+      // Load user data from Supabase profile
+      userPoints = user.points || 0;
+      feedbackCount = user.feedbackCount || 0;
+      try {
+        const profile = await window.TicketSyncDB.getProfile(user.uid);
+        if (profile) {
+          userPoints = profile.points || 0;
+          feedbackCount = profile.feedbackCount || 0;
+        }
+      } catch (_) {}
+
+      isFirstFeedback = feedbackCount === 0;
+      if (isFirstFeedback) {
+        document.getElementById('reward-first').style.display = 'flex';
+      }
+      updateProgressUI();
+      updateBadgeDisplay(feedbackCount);
+      updateXP();
+    });
+  });
+
+  function updateSidebar(user) {
+    const sb = document.getElementById('app-sidebar');
+    if (!sb) return;
+    sb.innerHTML = `
+      <div class="sidebar-logo">
+        <div class="sidebar-logo-icon"><span class="material-symbols-outlined" style="font-variation-settings:'FILL' 1">confirmation_number</span></div>
+        <div>
+          <div class="sidebar-logo-title">${user.name || 'Student'}</div>
+          <div class="sidebar-logo-sub">${user.organization || 'TicketSync'}</div>
+        </div>
+      </div>
+      <a href="raise-complaint.html" class="btn-new-ticket"><span class="material-symbols-outlined" style="font-size:18px">add_circle</span> New Ticket</a>
+      <nav class="sidebar-nav">
+        <a href="dashboard.html" class="nav-item"><span class="material-symbols-outlined">dashboard</span>Dashboard</a>
+        <a href="my-tickets.html" class="nav-item active"><span class="material-symbols-outlined">confirmation_number</span>My Tickets</a>
+        <a href="raise-complaint.html" class="nav-item"><span class="material-symbols-outlined">add_circle</span>Raise Complaint</a>
+        <a href="notifications.html" class="nav-item"><span class="material-symbols-outlined">notifications</span>Notifications</a>
+        <a href="settings.html" class="nav-item"><span class="material-symbols-outlined">settings</span>Settings</a>
+      </nav>
+      <div class="sidebar-footer">
+        <a href="#" class="nav-item" id="logout-btn"><span class="material-symbols-outlined">logout</span>Logout</a>
+        <a href="#" class="nav-item"><span class="material-symbols-outlined">contact_support</span>Help</a>
+      </div>
+    `;
+    const lb = sb.querySelector('#logout-btn');
+    if (lb) lb.addEventListener('click', async (e) => {
+      e.preventDefault(); await window.TicketSyncDB.signOut(); window.location.href = 'login.html';
+    });
+  }
+
+  // ── Progress UI ──
+  function updateProgressUI() {
+    const lv   = getLevel(userPoints);
+    const next = levels.find(l => l.level === lv.level + 1);
+    const pct  = next ? Math.min(100, ((userPoints - lv.min) / (next.min - lv.min)) * 100) : 100;
+
+    document.getElementById('level-icon').textContent     = lv.icon;
+    document.getElementById('level-title').textContent    = lv.title;
+    document.getElementById('level-subtitle').textContent = `Level ${lv.level}`;
+    document.getElementById('current-xp-label').textContent = `${userPoints} XP`;
+    document.getElementById('next-level-label').textContent  = next ? `${next.min - userPoints} XP to Level ${next.level}` : 'Max Level Reached! 👑';
+    document.getElementById('level-progress-bar').style.width = `${pct}%`;
+  }
+
+  function updateBadgeDisplay(count) {
+    if (count >= 1)  document.getElementById('badge-first-voice').classList.add('unlocked'), document.getElementById('badge-first-voice').style.opacity = '1';
+    if (count >= 3)  document.getElementById('badge-active').classList.add('unlocked'),      document.getElementById('badge-active').style.opacity = '1';
+    if (count >= 5)  document.getElementById('badge-champ').classList.add('unlocked'),       document.getElementById('badge-champ').style.opacity = '1';
+    if (count >= 10) document.getElementById('badge-legend').classList.add('unlocked'),      document.getElementById('badge-legend').style.opacity = '1';
+  }
+
+  // ── XP Calc ──
+  function calcXP() {
+    let xp = 50;
+    if (Object.values(aspectRatings).every(v => v > 0)) xp += 15;
+    if ((document.getElementById('feedback-comment').value || '').trim().length >= 50) xp += 25;
+    if (overallRating === 5) xp += 10;
+    if (isFirstFeedback) xp += 100;
+    return xp;
+  }
+
+  function updateXP() {
+    const xp = calcXP();
+    const comment = document.getElementById('feedback-comment').value || '';
+    const allAspects = Object.values(aspectRatings).every(v => v > 0);
+
+    document.getElementById('comment-char-count').textContent = `${comment.length} / 500`;
+    document.getElementById('live-xp').textContent     = `+${xp} XP`;
+    document.getElementById('total-xp-count').textContent = `${xp} XP`;
+    document.getElementById('submit-xp-label').textContent = `+${xp} XP`;
+
+    document.getElementById('reward-base').classList.toggle('earned', overallRating > 0);
+    document.getElementById('reward-aspects').classList.toggle('earned', allAspects);
+    document.getElementById('reward-comment').classList.toggle('earned', comment.trim().length >= 50);
+    document.getElementById('reward-5star').classList.toggle('earned', overallRating === 5);
+    document.getElementById('reward-first').classList.toggle('earned', isFirstFeedback && overallRating > 0);
+
+    document.getElementById('submit-btn').disabled = overallRating === 0;
+  }
+
+  document.getElementById('feedback-comment').addEventListener('input', updateXP);
+
+  // ── Overall Stars ──
+  document.querySelectorAll('#overall-stars .star-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      overallRating = parseInt(btn.dataset.val);
+      document.querySelectorAll('#overall-stars .star-btn').forEach((s, i) => {
+        s.classList.toggle('active', i < overallRating);
+      });
+      document.getElementById('rating-label').textContent = ratingLabels[overallRating];
+      updateXP();
+    });
+    // Hover preview
+    btn.addEventListener('mouseenter', () => {
+      const val = parseInt(btn.dataset.val);
+      document.querySelectorAll('#overall-stars .star-btn').forEach((s, i) => {
+        s.style.color = i < val ? '#f59e0b' : '';
+      });
+    });
+    btn.addEventListener('mouseleave', () => {
+      document.querySelectorAll('#overall-stars .star-btn').forEach((s, i) => {
+        s.style.color = '';
+        s.classList.toggle('active', i < overallRating);
+      });
+    });
+  });
+
+  // ── Aspect Stars ──
+  function wireAspectStars(containerId, aspectKey) {
+    document.querySelectorAll(`#${containerId} .aspect-star`).forEach((btn, idx) => {
+      btn.addEventListener('click', () => {
+        aspectRatings[aspectKey] = idx + 1;
+        document.querySelectorAll(`#${containerId} .aspect-star`).forEach((s, i) => {
+          s.classList.toggle('active', i <= idx);
+        });
+        updateXP();
+      });
+    });
+  }
+  wireAspectStars('aspect-speed',         'speed');
+  wireAspectStars('aspect-helpfulness',   'helpfulness');
+  wireAspectStars('aspect-communication', 'communication');
+  wireAspectStars('aspect-portal',        'portal');
+
+  // ── Submit ──
+  document.getElementById('submit-btn').addEventListener('click', () => {
+    if (overallRating === 0) return;
+    const btn = document.getElementById('submit-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:20px;animation:spin 1s linear infinite">progress_activity</span> Saving your feedback…';
+
+    const comment  = (document.getElementById('feedback-comment').value || '').trim();
+    const xpEarned = calcXP();
+    const aspectsNote = Object.entries(aspectRatings)
+      .filter(([, v]) => v > 0)
+      .map(([k, v]) => `${k}:${v}`)
+      .join(", ");
+
+    // Save feedback to Supabase (fire-and-forget UI reward)
+    window.TicketSyncDB.submitFeedback({
+      ticketDocId,
+      ticketId: ticketRef,
+      rating: overallRating,
+      comment: [comment, aspectsNote].filter(Boolean).join(" | "),
+      xpEarned,
+    }).catch((err) => {
+      console.warn("Supabase feedback write failed:", err);
+    });
+
+    showRewardOverlay(xpEarned);
+  });
+
+  // ── Reward Overlay ──
+  function showRewardOverlay(xpEarned) {
+    launchConfetti();
+
+    const newPts  = userPoints + xpEarned;
+    const newLv   = getLevel(newPts);
+    const nextLv  = levels.find(l => l.level === newLv.level + 1);
+    const pct     = nextLv ? Math.min(100, ((newPts - newLv.min) / (nextLv.min - newLv.min)) * 100) : 100;
+    const newCount = feedbackCount + 1;
+
+    document.getElementById('reward-xp-display').textContent   = `+${xpEarned}`;
+    document.getElementById('reward-level-label').textContent   = `${newLv.title} · Level ${newLv.level}`;
+    document.getElementById('reward-xp-label').textContent      = `${newPts} XP`;
+    document.getElementById('reward-xp-next-label').textContent = nextLv ? `${nextLv.min - newPts} XP to Level ${nextLv.level}` : 'Max Level! 👑';
+    document.getElementById('reward-main-emoji').textContent    = overallRating >= 4 ? '🎉' : overallRating >= 3 ? '👍' : '📝';
+
+    // Badges earned
+    const badgesDiv = document.getElementById('reward-badges');
+    badgesDiv.innerHTML = '';
+    const badge = (emoji, text) => `<span style="padding:4px 14px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);border-radius:999px;font-size:12px;font-weight:700;color:#b45309;">${emoji} ${text}</span>`;
+    if (newCount === 1)  badgesDiv.innerHTML += badge('🎤', 'First Voice Unlocked!');
+    if (newCount === 3)  badgesDiv.innerHTML += badge('⭐', 'Active Citizen Unlocked!');
+    if (newCount === 5)  badgesDiv.innerHTML += badge('🏆', 'Community Champ Unlocked!');
+    if (newCount === 10) badgesDiv.innerHTML += badge('👑', 'Legend Status Achieved!');
+
+    document.getElementById('reward-overlay').classList.add('active');
+    setTimeout(() => { document.getElementById('reward-level-bar').style.width = `${pct}%`; }, 350);
+
+    let count = 5;
+    const timer = setInterval(() => {
+      count--;
+      document.getElementById('redirect-countdown').textContent = count;
+      if (count <= 0) { clearInterval(timer); window.location.href = 'dashboard.html'; }
+    }, 1000);
+  }
+
+  // ── Confetti ──
+  function launchConfetti() {
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx    = canvas.getContext('2d');
+    canvas.width  = window.innerWidth;
+    canvas.height = window.innerHeight;
+    canvas.style.opacity = '1';
+
+    const colors = ['#003fb1','#1a56db','#f59e0b','#10b981','#a855f7','#ec4899','#60a5fa'];
+    const particles = Array.from({ length: 130 }, () => ({
+      x: Math.random() * canvas.width, y: -20,
+      size: Math.random() * 10 + 4,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      speed: Math.random() * 4.5 + 2,
+      angle: Math.random() * 6.28,
+      spin: Math.random() * 0.16 - 0.08
+    }));
+
+    function frame() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles.forEach(p => {
+        p.y += p.speed; p.angle += p.spin;
+        ctx.save();
+        ctx.fillStyle = p.color; ctx.globalAlpha = 0.85;
+        ctx.translate(p.x, p.y); ctx.rotate(p.angle);
+        ctx.fillRect(-p.size/2, -p.size/2, p.size, p.size);
+        ctx.restore();
+        if (p.y > canvas.height) { p.y = -20; p.x = Math.random() * canvas.width; }
+      });
+      requestAnimationFrame(frame);
+    }
+    frame();
+
+    setTimeout(() => {
+      let op = 1;
+      const fade = setInterval(() => {
+        op -= 0.025; canvas.style.opacity = Math.max(0, op);
+        if (op <= 0) clearInterval(fade);
+      }, 50);
+    }, 5000);
+  }
+</script>
+<script src="global.js"></script>
+<script src="chatbot.js"></script>
+</body>
+</html>

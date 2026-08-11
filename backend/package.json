@@ -1,0 +1,23 @@
+{
+  "name": "ticketsync-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TicketSync REST API — serves both the static HTML site and the React app from one Express + MySQL backend.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "db:migrate": "node scripts/runSqlFile.js database/schema.sql",
+    "db:seed": "node scripts/runSqlFile.js database/seed.sql",
+    "db:reset": "npm run db:migrate && npm run db:seed"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "morgan": "^1.10.0",
+    "multer": "^1.4.5-lts.1",
+    "mysql2": "^3.11.0"
+  }
+}

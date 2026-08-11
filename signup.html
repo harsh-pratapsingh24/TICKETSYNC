@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg"/>
+  <title>Sign Up | TicketSync</title>
+  <meta name="description" content="Set up your institutional TicketSync workspace in three simple steps."/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="global.css"/>
+  <style>
+    body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; overflow-x: hidden; }
+    .signup-shell {
+      width: 100%; max-width: 1200px; min-height: 800px;
+      background: rgba(255, 255, 255, 0.97); backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 32px;
+      box-shadow: 0 24px 80px rgba(31,38,135,0.08);
+      display: flex; overflow: hidden;
+    }
+    .signup-sidebar {
+      width: 36%; background: #f8fafc; border-right: 1px solid #e2e8f0;
+      padding: 48px 40px; display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .signup-content {
+      flex: 1; padding: 48px; overflow-y: auto;
+      background: #ffffff;
+    }
+    .step-track { display: flex; justify-content: space-between; position: relative; margin-bottom: 40px; }
+    .step-track::before { content:''; position:absolute; left:0; right:0; top:20px; height:2px;
+      background: rgba(115,118,134,0.12); z-index:0; }
+    .step-node { display:flex; flex-direction:column; align-items:center; gap:6px; position:relative; z-index:1; }
+    .step-circle {
+      width:40px; height:40px; border-radius:50%;
+      display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px;
+    }
+    .step-circle.active { background:var(--primary); color:white; box-shadow:0 4px 12px rgba(0,63,177,0.25); }
+    .step-circle.done { background:rgba(5,150,105,0.15); color:#059669; }
+    .step-circle.inactive { background:rgba(255,255,255,0.45); border:1px solid rgba(255,255,255,0.6); color:var(--on-surface-variant); }
+    .step-label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; }
+    .step-label.active { color:var(--primary); }
+    .step-label.inactive { color:var(--on-surface-variant); opacity:0.5; }
+    .section-divider { display:flex; align-items:center; gap:12px; margin:24px 0 20px; }
+    .section-divider-line { flex:1; height:1px; background:rgba(115,118,134,0.15); }
+    .section-divider-label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.15em; color:var(--on-surface-variant); }
+    .plan-card {
+      padding: 20px; border-radius: 18px; cursor:pointer;
+      background: #f8fafc; border: 1px solid #e2e8f0;
+      transition: all 0.2s ease; position:relative; overflow:hidden;
+    }
+    .plan-card:hover { background: #f1f5f9; }
+    .plan-card input[type="radio"] { position:absolute; opacity:0; }
+    .plan-card input[type="radio"]:checked + .plan-inner { /* handled via JS */ }
+    .plan-card.selected { border:2px solid var(--primary); box-shadow:0 4px 16px rgba(0,63,177,0.12); background: #f8fafc; }
+    .side-benefit { display:flex; align-items:center; gap:12px; padding:14px; border-radius:14px;
+      background: #f8fafc; border:1px solid #e2e8f0; margin-bottom:12px; }
+    @media (max-width: 900px) {
+      .signup-sidebar { display:none; }
+      .signup-content { padding: 32px 24px; }
+    }
+
+    /* ── Dark Theme Overrides ── */
+    html.dark .signup-shell {
+      background: #0f172a !important;
+      border: 1px solid #1e293b !important;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.5) !important;
+    }
+    html.dark .signup-sidebar {
+      background: #0b0f19 !important;
+      border-right: 1px solid #1e293b !important;
+    }
+    html.dark .signup-content {
+      background: #0f172a !important;
+    }
+    html.dark .side-benefit {
+      background: #1e293b !important;
+      border-color: #334155 !important;
+    }
+    html.dark .plan-card {
+      background: #1e293b !important;
+      border-color: #334155 !important;
+    }
+    html.dark .plan-card:hover {
+      background: #334155 !important;
+    }
+    html.dark .plan-card.selected {
+      border-color: var(--primary) !important;
+      background: #1e293b !important;
+    }
+    html.dark .step-circle.inactive {
+      background: #1e293b !important;
+      border-color: #334155 !important;
+      color: var(--on-surface-variant) !important;
+    }
+    html.dark .form-input,
+    html.dark .form-select,
+    html.dark #signup-role,
+    html.dark #signup-ws-id {
+      background: #1e293b !important;
+      border: 1px solid #334155 !important;
+      color: var(--on-surface) !important;
+    }
+    html.dark .form-input:focus,
+    html.dark .form-select:focus,
+    html.dark #signup-role:focus,
+    html.dark #signup-ws-id:focus {
+      background: #1e293b !important;
+      border-color: var(--primary) !important;
+      box-shadow: 0 0 0 3px rgba(120, 160, 255, 0.18) !important;
+    }
+    html.dark div[style*="background:rgba(255,255,255,0.45)"],
+    html.dark div[style*="background: rgba(255, 255, 255, 0.45)"] {
+      background: #1e293b !important;
+      border-color: #334155 !important;
+    }
+  </style>
+  <!-- Dark Mode Init (Prevent FOUC) -->
+  <script>
+    (function() {
+      try {
+        var theme = localStorage.getItem('theme');
+        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (theme === 'dark' || (!theme && prefersDark)) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+<!-- Mesh Background -->
+<div class="bg-mesh">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+</div>
+
+<div class="signup-shell reveal">
+
+  <!-- ── Sidebar ── -->
+  <div class="signup-sidebar">
+    <div>
+      <!-- Brand -->
+      <a href="index.html" style="display:flex;align-items:center;gap:10px;margin-bottom:48px;text-decoration:none;">
+        <div style="width:40px;height:40px;background:var(--primary);border-radius:10px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,63,177,0.3);">
+          <span class="material-symbols-outlined" style="color:white;font-size:20px;font-variation-settings:'FILL' 1">confirmation_number</span>
+        </div>
+        <span style="font-size:18px;font-weight:800;color:var(--primary);">TicketSync</span>
+      </a>
+
+      <h1 style="font-size:30px;font-weight:700;color:var(--on-surface);line-height:1.25;margin-bottom:16px;">
+        Institutional reliability <span style="color:var(--primary);">reimagined.</span>
+      </h1>
+      <p style="font-size:14px;color:var(--on-surface-variant);line-height:1.6;margin-bottom:32px;opacity:0.85;">
+        Join 500+ institutions worldwide managing high-stakes campus operations with our centralized workspace.
+      </p>
+
+      <div class="side-benefit">
+        <div style="width:40px;height:40px;border-radius:50%;background:rgba(0,63,177,0.08);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <span class="material-symbols-outlined" style="color:var(--primary);font-size:20px;">bolt</span>
+        </div>
+        <div>
+          <p style="font-size:14px;font-weight:600;color:var(--on-surface);">40% Faster Resolution</p>
+          <p style="font-size:12px;color:var(--on-surface-variant);">Optimized response logic.</p>
+        </div>
+      </div>
+      <div class="side-benefit">
+        <div style="width:40px;height:40px;border-radius:50%;background:rgba(0,63,177,0.08);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <span class="material-symbols-outlined" style="color:var(--primary);font-size:20px;">verified_user</span>
+        </div>
+        <div>
+          <p style="font-size:14px;font-weight:600;color:var(--on-surface);">FERPA &amp; GDPR</p>
+          <p style="font-size:12px;color:var(--on-surface-variant);">Bank-grade security standards.</p>
+        </div>
+      </div>
+    </div>
+
+    <p style="font-size:11px;color:var(--on-surface-variant);opacity:0.55;">© 2024 TicketSync. Precision engineering for academia.</p>
+  </div>
+
+  <!-- ── Main Content ── -->
+  <div class="signup-content">
+    <!-- Header -->
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:32px;">
+      <a href="index.html" class="mobile-brand" style="display:flex;align-items:center;gap:8px;color:var(--primary);text-decoration:none;">
+        <span class="material-symbols-outlined" style="font-variation-settings:'FILL' 1">confirmation_number</span>
+        <span style="font-weight:800;">TicketSync</span>
+      </a>
+      <p style="font-size:13px;color:var(--on-surface-variant);">
+        Already joined? <a href="login.html" style="color:var(--primary);font-weight:700;text-decoration:none;">Sign In</a>
+      </p>
+    </div>
+
+    <h2 style="font-size:32px;font-weight:700;letter-spacing:-0.02em;color:var(--on-surface);margin-bottom:6px;">Create Institution</h2>
+    <p style="font-size:14px;color:var(--on-surface-variant);margin-bottom:32px;">Configure your institutional workspace in three simple steps.</p>
+
+    <!-- Step Tracker -->
+    <div class="step-track">
+      <div class="step-node">
+        <div class="step-circle active" id="step1-circle">1</div>
+        <span class="step-label active">Admin</span>
+      </div>
+      <div class="step-node">
+        <div class="step-circle inactive" id="step2-circle">2</div>
+        <span class="step-label inactive">Profile</span>
+      </div>
+      <div class="step-node">
+        <div class="step-circle inactive" id="step3-circle">3</div>
+        <span class="step-label inactive">Licensing</span>
+      </div>
+    </div>
+
+    <form onsubmit="handleSignup(event)">
+      <div class="form-group" style="margin-bottom: 24px;">
+        <label class="form-label">Register As</label>
+        <select class="form-input form-select" id="signup-role" onchange="toggleRoleFields(this.value)" style="background: rgba(255, 255, 255, 0.45); border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 14px; padding: 14px; width: 100%; font-weight: 600; outline: none; transition: all 0.2s ease;">
+          <option value="Student" selected>Student / Campus User</option>
+          <option value="Faculty">Faculty / Coordinator</option>
+          <option value="Resolver">Resolver / Staff Member</option>
+          <option value="Admin">Institution Administrator (Create Workspace)</option>
+        </select>
+      </div>
+
+      <!-- Step 1: Admin -->
+      <div class="section-divider">
+        <div class="section-divider-line"></div>
+        <span class="section-divider-label">Student Credentials</span>
+        <div class="section-divider-line"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input class="form-input" id="signup-name" type="text" placeholder="e.g. Sarah Jenkins" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Work Email</label>
+          <input class="form-input" id="signup-email" type="email" placeholder="s.jenkins@university.edu" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input class="form-input" id="signup-password" type="password" placeholder="••••••••" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Confirm</label>
+          <input class="form-input" id="signup-confirm" type="password" placeholder="••••••••" required/>
+        </div>
+      </div>
+      <!-- Password Strength -->
+      <div style="background:rgba(255,255,255,0.45);border:1px solid rgba(255,255,255,0.6);border-radius:14px;padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:20px;">
+        <div id="pw-req-length" style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--on-surface-variant);">
+          <span class="material-symbols-outlined pw-req-icon" style="font-size:15px;color:var(--outline-variant);">circle</span> 8+ characters
+        </div>
+        <div id="pw-req-upper" style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--on-surface-variant);">
+          <span class="material-symbols-outlined pw-req-icon" style="font-size:15px;color:var(--outline-variant);">circle</span> Uppercase letter
+        </div>
+        <div id="pw-req-number" style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--on-surface-variant);">
+          <span class="material-symbols-outlined pw-req-icon" style="font-size:15px;color:var(--outline-variant);">circle</span> One number
+        </div>
+        <div id="pw-req-special" style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--on-surface-variant);">
+          <span class="material-symbols-outlined pw-req-icon" style="font-size:15px;color:var(--outline-variant);">circle</span> Special character
+        </div>
+      </div>
+      <p id="pw-req-hint" style="display:none;font-size:12px;color:#b91c1c;margin:-8px 0 16px;font-weight:600;"></p>
+
+      <!-- Mobile (contact only — verification is via email OTP) -->
+      <div class="form-group" style="margin-bottom:28px;" id="signup-phone-group">
+        <label class="form-label">Mobile Number</label>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <span style="padding:14px 12px;border-radius:14px;background:rgba(255,255,255,0.45);border:1px solid rgba(0,63,177,0.15);font-size:14px;font-weight:600;color:var(--on-surface);">+91</span>
+          <input class="form-input" id="signup-phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" required style="flex:1;"/>
+        </div>
+        <p style="font-size:11px;color:var(--on-surface-variant);margin-top:6px;opacity:0.85;">Saved on your profile. A one-time code will be sent to your <strong>email</strong> to verify the account. You can sign in later with email &amp; password.</p>
+      </div>
+
+      <!-- Step 2: Institution -->
+      <div class="section-divider">
+        <div class="section-divider-line"></div>
+        <span class="section-divider-label">Institution Details</span>
+        <div class="section-divider-line"></div>
+      </div>
+      <div class="form-group" style="margin-bottom:16px;">
+        <label class="form-label">Organization Name</label>
+        <input class="form-input" id="signup-org-name" type="text" placeholder="e.g. Stanford University"/>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:28px;">
+        <div class="form-group">
+          <label class="form-label">Type</label>
+          <select class="form-input form-select" id="signup-org-type">
+            <option value="" disabled selected>Select type</option>
+            <option>University</option>
+            <option>K-12 School</option>
+            <option>Research Lab</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Scale</label>
+          <select class="form-input form-select" id="signup-org-scale">
+            <option value="" disabled selected>Departments</option>
+            <option>1–10</option>
+            <option>11–50</option>
+            <option>50+</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Step 3: Licensing -->
+      <div class="section-divider">
+        <div class="section-divider-line"></div>
+        <span class="section-divider-label">Licensing Tiers</span>
+        <div class="section-divider-line"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:28px;">
+        <div class="plan-card selected" id="plan-essentials" onclick="selectPlan('essentials')">
+          <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--on-surface-variant);opacity:0.6;margin-bottom:4px;">Institutional Pilot</div>
+          <h4 style="font-size:20px;font-weight:700;color:var(--on-surface);margin-bottom:4px;">Essentials</h4>
+          <p style="font-size:12px;color:var(--on-surface-variant);margin-bottom:12px;">Standard ticketing for departmental workflows.</p>
+          <div style="display:flex;align-items:baseline;gap:4px;">
+            <span style="font-size:24px;font-weight:800;color:var(--on-surface);">₹0</span>
+            <span style="font-size:12px;color:var(--on-surface-variant);">/mo</span>
+          </div>
+          <div id="essentials-check" style="position:absolute;top:12px;right:12px;color:var(--primary);">
+            <span class="material-symbols-outlined" style="font-size:20px;font-variation-settings:'FILL' 1">verified</span>
+          </div>
+        </div>
+        <div class="plan-card" id="plan-advanced" onclick="selectPlan('advanced')" style="position:relative;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--primary);">Professional</div>
+            <span style="padding:2px 8px;background:var(--primary);color:white;font-size:9px;font-weight:800;border-radius:9999px;">Popular</span>
+          </div>
+          <h4 style="font-size:20px;font-weight:700;color:var(--on-surface);margin-bottom:4px;">Advanced</h4>
+          <p style="font-size:12px;color:var(--on-surface-variant);margin-bottom:12px;">SLA tracking, cross-dept routing &amp; API access.</p>
+          <div style="display:flex;align-items:baseline;gap:4px;">
+            <span style="font-size:24px;font-weight:800;color:var(--on-surface);">₹2,999</span>
+            <span style="font-size:12px;color:var(--on-surface-variant);">/mo</span>
+          </div>
+          <div id="advanced-check" style="position:absolute;top:12px;right:12px;color:var(--primary);display:none;">
+            <span class="material-symbols-outlined" style="font-size:20px;font-variation-settings:'FILL' 1">verified</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Terms + Submit -->
+      <div style="padding-top:20px;border-top:1px solid rgba(255,255,255,0.3);display:flex;flex-direction:column;gap:16px;">
+        <label style="display:flex;align-items:flex-start;gap:12px;cursor:pointer;">
+          <input type="checkbox" required style="width:18px;height:18px;margin-top:2px;accent-color:var(--primary);cursor:pointer;flex-shrink:0;"/>
+          <span style="font-size:12px;color:var(--on-surface-variant);line-height:1.5;">
+            I accept the <a href="#" style="color:var(--primary);font-weight:600;text-decoration:none;">Terms of Protocol</a> and
+            <a href="#" style="color:var(--primary);font-weight:600;text-decoration:none;">Privacy Framework</a> for institutional data processing.
+          </span>
+        </label>
+        <button type="submit" class="btn btn-primary btn-full" id="submit-btn" style="padding:16px;font-size:16px;border-radius:14px;gap:8px;">
+          Initialize Workspace
+          <span class="material-symbols-outlined" style="font-size:18px;transition:transform 0.2s">arrow_forward</span>
+        </button>
+        <p style="text-align:center;font-size:11px;color:var(--on-surface-variant);opacity:0.6;">
+          Institutional deployment assistance available. <a href="raise-complaint.html" style="color:var(--primary);font-weight:600;text-decoration:none;">Open Support Ticket</a>
+        </p>
+      </div>
+    </form>
+
+    <!-- OTP verification step (email) -->
+    <div id="otp-panel" style="display:none;margin-top:8px;">
+      <div class="section-divider" style="margin-bottom:20px;">
+        <div class="section-divider-line"></div>
+        <span class="section-divider-label">Verify Email</span>
+        <div class="section-divider-line"></div>
+      </div>
+      <p id="otp-hint" style="font-size:14px;color:var(--on-surface-variant);margin-bottom:20px;line-height:1.5;">
+        Enter the 6-digit code sent to your email.
+      </p>
+      <div class="form-group" style="margin-bottom:16px;">
+        <label class="form-label">Email OTP</label>
+        <input class="form-input" id="signup-otp" type="text" inputmode="numeric" maxlength="8" placeholder="Enter OTP" autocomplete="one-time-code"/>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <button type="button" class="btn btn-primary btn-full" id="verify-otp-btn" onclick="handleVerifyOtp()" style="padding:16px;font-size:16px;border-radius:14px;gap:8px;">
+          Verify &amp; Open Dashboard
+          <span class="material-symbols-outlined" style="font-size:18px">verified_user</span>
+        </button>
+        <button type="button" class="btn btn-ghost btn-full" id="resend-otp-btn" onclick="handleResendOtp()" style="padding:12px;border-radius:14px;">
+          Resend code
+        </button>
+        <button type="button" class="btn btn-ghost btn-full" onclick="backToSignupForm()" style="padding:12px;border-radius:14px;">
+          ← Back to form
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let selectedPlan = 'essentials';
+  function selectPlan(plan) {
+    selectedPlan = plan;
+    ['essentials','advanced'].forEach(p => {
+      document.getElementById('plan-'+p).classList.remove('selected');
+      document.getElementById(p+'-check').style.display = 'none';
+    });
+    document.getElementById('plan-'+plan).classList.add('selected');
+    document.getElementById(plan+'-check').style.display = 'block';
+  }
+
+  function toggleRoleFields(role) {
+    const adminDividers = document.querySelectorAll('.section-divider');
+    const orgGroup = document.getElementById('signup-org-name') ? document.getElementById('signup-org-name').closest('.form-group') : null;
+    const typeGroup = document.getElementById('signup-org-type') ? document.getElementById('signup-org-type').closest('.form-group') : null;
+    const scaleGroup = document.getElementById('signup-org-scale') ? document.getElementById('signup-org-scale').closest('.form-group') : null;
+    const planGroup = document.getElementById('plan-essentials') ? document.getElementById('plan-essentials').closest('div').parentNode : null;
+    const tracker = document.querySelector('.step-track');
+    
+    // Create or find workspace ID join field
+    let joinField = document.getElementById('join-ws-group');
+    if (!joinField) {
+      joinField = document.createElement('div');
+      joinField.className = 'form-group';
+      joinField.id = 'join-ws-group';
+      joinField.style.margin = '20px 0';
+      joinField.innerHTML = `
+        <label class="form-label">Institution Workspace ID (Optional)</label>
+        <input class="form-input" id="signup-ws-id" type="text" placeholder="e.g. TS-IND-2026-12345" style="width: 100%; padding: 14px; background: rgba(255,255,255,0.45); border: 1px solid rgba(255,255,255,0.45); border-radius: 14px; outline:none; font-family:inherit; font-size:14px; color:var(--on-surface);"/>
+        <p style="font-size:11px;color:var(--on-surface-variant);margin-top:4px;opacity:0.85;">Ask your Admin for the institutional Workspace ID to join automatically.</p>
+      `;
+      const pwFields = document.getElementById('signup-password').closest('div').parentNode;
+      pwFields.parentNode.insertBefore(joinField, pwFields.nextSibling);
+    }
+
+    if (role === 'Admin') {
+      if (orgGroup) orgGroup.style.display = 'block';
+      if (typeGroup && scaleGroup) {
+        typeGroup.parentNode.style.display = 'grid';
+      }
+      if (planGroup) planGroup.style.display = 'grid';
+      adminDividers.forEach(d => d.style.display = 'flex');
+      if (tracker) tracker.style.display = 'flex';
+      joinField.style.display = 'none';
+      if (adminDividers[0]) adminDividers[0].querySelector('.section-divider-label').textContent = 'Administrator Access';
+      document.getElementById('submit-btn').innerHTML = 'Initialize Workspace <span class="material-symbols-outlined" style="font-size:18px">arrow_forward</span>';
+    } else {
+      if (orgGroup) orgGroup.style.display = 'none';
+      if (typeGroup && scaleGroup) {
+        typeGroup.parentNode.style.display = 'none';
+      }
+      if (planGroup) planGroup.style.display = 'none';
+      adminDividers.forEach((d, idx) => {
+        if (idx > 0) d.style.display = 'none';
+      });
+      if (tracker) tracker.style.display = 'none';
+      joinField.style.display = 'block';
+      if (adminDividers[0]) adminDividers[0].querySelector('.section-divider-label').textContent = role + ' Credentials';
+      document.getElementById('submit-btn').innerHTML = 'Create Profile <span class="material-symbols-outlined" style="font-size:18px">arrow_forward</span>';
+    }
+  }
+
+  // Initialize fields for Student default
+  document.addEventListener('DOMContentLoaded', () => {
+    toggleRoleFields('Student');
+    const pwInput = document.getElementById('signup-password');
+    if (pwInput) {
+      pwInput.addEventListener('input', updatePasswordRequirements);
+      updatePasswordRequirements();
+    }
+  });
+
+  function getPasswordChecks(password) {
+    const value = String(password || "");
+    return {
+      length: value.length >= 8,
+      upper: /[A-Z]/.test(value),
+      number: /[0-9]/.test(value),
+      special: /[^A-Za-z0-9]/.test(value),
+    };
+  }
+
+  function isPasswordStrong(password) {
+    const c = getPasswordChecks(password);
+    return c.length && c.upper && c.number && c.special;
+  }
+
+  function setPasswordRequirement(id, ok) {
+    const row = document.getElementById(id);
+    if (!row) return;
+    const icon = row.querySelector(".pw-req-icon");
+    if (!icon) return;
+    if (ok) {
+      icon.textContent = "check_circle";
+      icon.style.color = "var(--primary)";
+    } else {
+      icon.textContent = "circle";
+      icon.style.color = "var(--outline-variant)";
+    }
+  }
+
+  function updatePasswordRequirements() {
+    const password = document.getElementById("signup-password")?.value || "";
+    const checks = getPasswordChecks(password);
+    setPasswordRequirement("pw-req-length", checks.length);
+    setPasswordRequirement("pw-req-upper", checks.upper);
+    setPasswordRequirement("pw-req-number", checks.number);
+    setPasswordRequirement("pw-req-special", checks.special);
+
+    const hint = document.getElementById("pw-req-hint");
+    if (hint && password && !isPasswordStrong(password)) {
+      hint.style.display = "block";
+      hint.textContent = "Password must include 8+ characters, an uppercase letter, a number, and a special character.";
+    } else if (hint) {
+      hint.style.display = "none";
+      hint.textContent = "";
+    }
+  }
+
+  let pendingSignup = null;
+
+  function waitForTicketSyncDB(attempts = 0) {
+    return new Promise((resolve, reject) => {
+      if (window.TicketSyncDB) {
+        resolve(window.TicketSyncDB);
+        return;
+      }
+      if (attempts > 80) {
+        reject(new Error("Auth is still loading. Refresh and try again."));
+        return;
+      }
+      setTimeout(() => waitForTicketSyncDB(attempts + 1).then(resolve).catch(reject), 50);
+    });
+  }
+
+  function showOtpPanel(emailDisplay) {
+    const form = document.querySelector("form");
+    if (form) form.style.display = "none";
+    const panel = document.getElementById("otp-panel");
+    panel.style.display = "block";
+    document.getElementById("otp-hint").textContent =
+      "Enter the 6-digit code sent to " + emailDisplay + ". Check spam if you don’t see it.";
+    document.getElementById("signup-otp").value = "";
+    document.getElementById("signup-otp").focus();
+  }
+
+  function backToSignupForm() {
+    pendingSignup = null;
+    document.getElementById("otp-panel").style.display = "none";
+    const form = document.querySelector("form");
+    if (form) form.style.display = "block";
+    const btn = document.getElementById("submit-btn");
+    const role = document.getElementById("signup-role").value;
+    btn.disabled = false;
+    btn.innerHTML = role === "Admin"
+      ? 'Initialize Workspace <span class="material-symbols-outlined" style="font-size:18px">arrow_forward</span>'
+      : 'Create Profile <span class="material-symbols-outlined" style="font-size:18px">arrow_forward</span>';
+  }
+
+  function goAfterSignup(role) {
+    if (role === "Admin" || role === "Faculty") {
+      window.location.href = "admin-dashboard.html";
+    } else {
+      window.location.href = "dashboard.html";
+    }
+  }
+
+  async function handleSignup(e) {
+    e.preventDefault();
+    const role = document.getElementById('signup-role').value;
+    const name = document.getElementById('signup-name').value.trim();
+    const email = document.getElementById('signup-email').value.trim();
+    const password = document.getElementById('signup-password').value;
+    const confirm = document.getElementById('signup-confirm').value;
+    const phone = document.getElementById('signup-phone').value.trim();
+    
+    let orgName = "";
+    let orgType = "";
+    let orgScale = "";
+    let plan = "";
+    let workspaceIdInput = "";
+
+    if (role === 'Admin') {
+      orgName = document.getElementById('signup-org-name').value;
+      orgType = document.getElementById('signup-org-type').value;
+      orgScale = document.getElementById('signup-org-scale').value;
+      plan = selectedPlan;
+      if (!orgName) {
+        alert("Please enter your organization name!");
+        return;
+      }
+    } else {
+      workspaceIdInput = document.getElementById('signup-ws-id')
+        ? document.getElementById('signup-ws-id').value
+        : "";
+    }
+
+    if (password !== confirm) {
+      alert("Passwords do not match!");
+      return;
+    }
+    if (!isPasswordStrong(password)) {
+      updatePasswordRequirements();
+      alert("Password must have 8+ characters, one uppercase letter, one number, and one special character (e.g. @#!$).");
+      document.getElementById("signup-password")?.focus();
+      return;
+    }
+    if ((role === "Admin" || role === "Faculty") && window.TicketSyncDB?.assertAdminRoleAllowed) {
+      try {
+        window.TicketSyncDB.assertAdminRoleAllowed(email, role);
+      } catch (err) {
+        alert(err.message);
+        return;
+      }
+    }
+    if (!phone || phone.replace(/\D/g, "").length < 10) {
+      alert("Please enter a valid 10-digit mobile number.");
+      return;
+    }
+
+    const btn = document.getElementById('submit-btn');
+    btn.innerHTML = '<span class="material-symbols-outlined" style="animation:spin 0.8s linear infinite">progress_activity</span> Sending email OTP…';
+    btn.disabled = true;
+
+    try {
+      const db = await waitForTicketSyncDB();
+      pendingSignup = {
+        phone,
+        email,
+        password,
+        fullName: name,
+        role,
+        orgName,
+        orgType,
+        orgScale,
+        plan,
+        workspaceIdInput,
+      };
+      // Send OTP to email (creates/continues account); password set after verify
+      const result = await db.startSignupWithEmailOtp(pendingSignup);
+      pendingSignup.email = result.email;
+      pendingSignup.role = result.role || role;
+      pendingSignup.phone = result.phone || phone;
+      showOtpPanel(result.email);
+      const otpInput = document.getElementById("signup-otp");
+      if (otpInput) otpInput.focus();
+    } catch (err) {
+      console.error("Signup / send OTP failed:", err);
+      alert(err.message || "Could not start signup.");
+      btn.innerHTML = role === 'Admin'
+        ? 'Initialize Workspace <span class="material-symbols-outlined" style="font-size:18px">arrow_forward</span>'
+        : 'Create Profile <span class="material-symbols-outlined" style="font-size:18px">arrow_forward</span>';
+      btn.disabled = false;
+    }
+  }
+
+  async function handleVerifyOtp() {
+    if (!pendingSignup) {
+      alert("Session expired. Please fill the form again.");
+      backToSignupForm();
+      return;
+    }
+    const token = document.getElementById("signup-otp").value.trim();
+    if (!token || token.length < 4) {
+      alert("Enter the OTP sent to your email.");
+      return;
+    }
+
+    const btn = document.getElementById("verify-otp-btn");
+    const original = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="material-symbols-outlined" style="animation:spin 0.8s linear infinite">progress_activity</span> Verifying…';
+
+    try {
+      const db = await waitForTicketSyncDB();
+      await db.completeSignupWithEmailOtp({
+        ...pendingSignup,
+        token,
+      });
+      goAfterSignup(pendingSignup.role || "Student");
+    } catch (err) {
+      console.error("Verify OTP failed:", err);
+      alert("Verification failed: " + err.message);
+      btn.disabled = false;
+      btn.innerHTML = original;
+    }
+  }
+
+  async function handleResendOtp() {
+    if (!pendingSignup?.email) return;
+    const btn = document.getElementById("resend-otp-btn");
+    btn.disabled = true;
+    btn.textContent = "Sending…";
+    try {
+      const db = await waitForTicketSyncDB();
+      await db.resendSignupEmailOtp(pendingSignup.email);
+      alert("A new code was sent to " + pendingSignup.email);
+    } catch (err) {
+      alert("Could not resend OTP: " + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Resend code";
+    }
+  }
+</script>
+<style>
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+</style>
+<script type="module" src="firebase-db.js"></script>
+<script src="global.js"></script>
+<script src="chatbot.js"></script></body>
+</html>
